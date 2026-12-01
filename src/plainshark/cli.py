@@ -20,6 +20,7 @@ from .display import (
     matching_packets,
     stream_header,
     stream_row,
+    validate_filter,
 )
 from .providers import PROVIDER_BUILDERS, ProviderConfig, build_provider
 from .providers.openai_compat import ProviderCallError
@@ -62,6 +63,17 @@ def _translate(args: argparse.Namespace, query: str) -> Optional[str]:
         return None
 
 
+def _invalid_filter(filter_str: str) -> bool:
+    """Print a clear message and return True if the model's filter is invalid."""
+    problem = validate_filter(filter_str)
+    if problem:
+        print(f"the model produced a filter Wireshark rejects: {filter_str!r}", file=sys.stderr)
+        print("  try rephrasing — e.g. for HTTPS ask for 'TLS traffic' or 'port 443'.",
+              file=sys.stderr)
+        return True
+    return False
+
+
 def _default_model() -> str:
     cached = CACHE_DIR / "model.gguf"
     if cached.exists():
@@ -99,6 +111,8 @@ def cmd_watch(args: argparse.Namespace) -> int:
     filter_str = _translate(args, query)
     if filter_str is None:
         return 1
+    if _invalid_filter(filter_str):  # don't start a doomed capture
+        return 2
 
     # Default to capturing ALL interfaces on Linux (`-i any`) so `watch` just works
     # regardless of which interface traffic is on. tshark's own default often picks
@@ -174,6 +188,7 @@ def cmd_ask(args: argparse.Namespace) -> int:
         print(filter_str)
     else:
         print(f"{query}  ->  {filter_str}")
+    _invalid_filter(filter_str)  # warn on stderr, but still print the filter
     return 0
 
 
@@ -188,6 +203,8 @@ def cmd_grep(args: argparse.Namespace) -> int:
     filter_str = _translate(args, query)
     if filter_str is None:
         return 1
+    if _invalid_filter(filter_str):
+        return 2
     print(f"# {query}  ->  {filter_str}", file=sys.stderr)
 
     try:

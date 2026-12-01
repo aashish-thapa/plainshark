@@ -9,7 +9,7 @@
       pkgs = nixpkgs.legacyPackages.${system};
       plainshark = pkgs.python3Packages.buildPythonApplication {
         pname = "plainshark";
-        version = "0.1.1";
+        version = "0.1.2";
         src = ./.;
         pyproject = true;
         build-system = [ pkgs.python3Packages.setuptools ];

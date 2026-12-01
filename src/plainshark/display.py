@@ -62,6 +62,24 @@ def matching_packets(
     return packets
 
 
+def validate_filter(filter_str: str) -> Optional[str]:
+    """Return None if `filter_str` is a valid Wireshark display filter, else a
+    short error message. Uses `dftest` (ships with Wireshark); if it is not on
+    PATH, validation is skipped (returns None) so we never block on its absence.
+    """
+    dftest = shutil.which("dftest")
+    if dftest is None or not filter_str.strip():
+        return None
+    try:
+        result = subprocess.run([dftest, filter_str], capture_output=True, text=True, timeout=10)
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+    if result.returncode == 0:
+        return None
+    message = (result.stderr or result.stdout).strip().splitlines()
+    return message[-1].strip() if message else "not a valid display filter"
+
+
 def _truncate(text: str, width: int) -> str:
     return text if len(text) <= width else text[: width - 1] + "…"
 

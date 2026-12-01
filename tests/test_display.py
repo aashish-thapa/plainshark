@@ -32,3 +32,8 @@ def test_format_truncates_long_fields():
 def test_time_is_formatted():
     out = format_packets([Packet("1", "0.4370715", "a", "b", "TCP", "i")])
     assert "0.437" in out
+
+
+def test_validate_filter_empty_is_skipped():
+    from plainshark.display import validate_filter
+    assert validate_filter("") is None
