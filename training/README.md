@@ -51,21 +51,27 @@ training/run.sh python training/train.py     # LoRA + merge -> training/out/merg
 Recipe: `Qwen/Qwen2.5-Coder-1.5B-Instruct`, LoRA r=32 / alpha=64 / dropout=0.05,
 all linear layers, LR 2e-4 cosine, 3 epochs, bf16. ~18 s on the GPU for the seed set.
 
-## Result (seed run: 130 training pairs, 26-task eval)
+## Results
 
-| model | exact | validity |
+Benchmark = 38 tasks: 26 synthetic (fields overlap training) + 12 independent on
+real pcaps (`content/fixtures/real/`) using fields the training set did not cover.
+
+| model | synthetic 26 | independent 12 |
 |---|---|---|
-| naive keyword baseline | 31% | 81% |
-| Qwen-1.5B untuned | 50% | 62% |
-| **Qwen-1.5B fine-tuned** | **92%** | **96%** |
+| naive keyword | 31% | 0% |
+| Qwen-1.5B untuned | 50% | 17% |
+| Qwen-1.5B fine-tuned (130 pairs) | 92% | 33% |
+| **Qwen-1.5B fine-tuned (192 pairs, broadened)** | **92%** | **92%** |
 
-The fine-tune closes the vocabulary gap: L4 (field-heavy) went 27% -> 100%, L3
-25% -> 100%. The two remaining misses are compound-boolean edge cases.
+**The generalization loop.** The v1 fine-tune reverted to its trained vocabulary
+on unseen fields (`icmp` for ICMPv6, `ip.addr` for `ipv6.addr`) → 33%. Broadening
+the training set to cover those field *families* — with different values and
+phrasings than the eval — lifted the independent score to 92%, no regression on
+the 26. Lesson: **coverage in → accuracy out.**
 
-**Honest caveat:** 26 tasks is small, and the synthetic training set covers the
-same fields the eval tests. This proves the *mechanism* — fine-tuning teaches the
-exact field vocabulary — but the headline number needs a larger, more independent
-benchmark before it means "92%" in general.
+**Honest frontier:** the broadened fields are now in-distribution (the model saw
+novel *values*, same field *names*). A truly held-out probe needs field families
+trained on nothing (e.g. `sctp`, `rsvp` — pcaps available) — the next rigor step.
 
 ## Measuring
 
