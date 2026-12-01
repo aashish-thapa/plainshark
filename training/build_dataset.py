@@ -197,11 +197,35 @@ def sni_pairs() -> Iterator[Pair]:
     yield ("TLS connections by SNI", "tls.handshake.extensions_server_name")
 
 
+def common_intent_pairs() -> Iterator[Pair]:
+    """High-frequency phrasings the base model gets wrong (found by dogfooding)."""
+    # HTTPS / secure web is matched by the TLS protocol, not an "https" field
+    for nl in ["HTTPS traffic", "all HTTPS", "secure web traffic", "encrypted web traffic",
+               "HTTPS connections", "web traffic over HTTPS"]:
+        yield (nl, "tls")
+    yield ("traffic on the HTTPS port", "tcp.port == 443")
+    # "everything" is the `frame` protocol (present in every packet)
+    for nl in ["all traffic", "show everything", "every packet", "all packets",
+               "show all packets", "capture everything"]:
+        yield (nl, "frame")
+    # failed / broken TLS = a fatal TLS alert
+    for nl in ["failed TLS handshakes", "TLS errors", "TLS failures",
+               "broken TLS handshakes", "TLS connection errors", "fatal TLS alerts"]:
+        yield (nl, "tls.alert_message.level == 2")
+    yield ("TLS alert messages", "tls.alert_message")
+    # broadcast / multicast
+    for nl in ["broadcast traffic", "broadcast packets", "Ethernet broadcasts"]:
+        yield (nl, "eth.dst == ff:ff:ff:ff:ff:ff")
+    for nl in ["multicast traffic", "multicast packets", "IP multicast"]:
+        yield (nl, "ip.dst >= 224.0.0.0 && ip.dst <= 239.255.255.255")
+
+
 GENERATORS = [
     protocol_pairs, port_pairs, flag_pairs, http_pairs, dns_pairs,
     tls_pairs, ip_pairs, compare_pairs, icmp_pairs, combination_pairs,
     more_protocol_pairs, ipv6_pairs, icmpv6_pairs, direction_port_pairs,
     more_flag_pairs, tcp_field_pairs, more_dns_pairs, more_http_pairs, sni_pairs,
+    common_intent_pairs,
 ]
 
 
