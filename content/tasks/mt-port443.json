@@ -1,0 +1,10 @@
+{
+  "id": "mt-port443",
+  "prompt": "traffic on port 443",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "tcp.port == 443"
+  ],
+  "stratum": "L1"
+}

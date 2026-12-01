@@ -1,0 +1,10 @@
+{
+  "id": "mt-syn",
+  "prompt": "TCP connection attempts (SYN without ACK)",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0"
+  ],
+  "stratum": "L4"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "mt-tcp-not-443",
+  "prompt": "TCP traffic that is not on port 443",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "tcp && tcp.port != 443",
+    "tcp and not tcp.port == 443"
+  ],
+  "stratum": "L2"
+}

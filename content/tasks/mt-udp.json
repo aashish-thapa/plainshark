@@ -1,0 +1,10 @@
+{
+  "id": "mt-udp",
+  "prompt": "all UDP packets",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "udp"
+  ],
+  "stratum": "L1"
+}

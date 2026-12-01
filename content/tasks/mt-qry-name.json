@@ -1,0 +1,10 @@
+{
+  "id": "mt-qry-name",
+  "prompt": "DNS queries for example.com",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "dns.qry.name == \"example.com\""
+  ],
+  "stratum": "L3"
+}

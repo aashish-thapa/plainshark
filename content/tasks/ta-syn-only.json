@@ -1,0 +1,10 @@
+{
+  "id": "ta-syn-only",
+  "prompt": "SYN packets with no ACK",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/tcp-anomalies.pcap",
+  "reference_filters": [
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0"
+  ],
+  "stratum": "L4"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "mt-icmp",
+  "prompt": "all ICMP packets",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "icmp"
+  ],
+  "stratum": "L1"
+}

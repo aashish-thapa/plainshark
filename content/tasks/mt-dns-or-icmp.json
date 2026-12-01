@@ -1,0 +1,11 @@
+{
+  "id": "mt-dns-or-icmp",
+  "prompt": "DNS or ICMP packets",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "dns || icmp",
+    "dns or icmp"
+  ],
+  "stratum": "L2"
+}

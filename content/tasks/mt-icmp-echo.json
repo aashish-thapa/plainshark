@@ -1,0 +1,10 @@
+{
+  "id": "mt-icmp-echo",
+  "prompt": "ICMP echo requests (pings being sent)",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "icmp.type == 8"
+  ],
+  "stratum": "L4"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "mt-dns",
+  "prompt": "show DNS traffic",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "dns",
+    "udp.port == 53"
+  ],
+  "stratum": "L1"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "ta-fin",
+  "prompt": "TCP FIN packets (closing a connection)",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/tcp-anomalies.pcap",
+  "reference_filters": [
+    "tcp.flags.fin == 1"
+  ],
+  "stratum": "L4"
+}

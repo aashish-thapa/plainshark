@@ -1,0 +1,10 @@
+{
+  "id": "mt-http-get",
+  "prompt": "HTTP GET requests",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "http.request.method == \"GET\""
+  ],
+  "stratum": "L4"
+}

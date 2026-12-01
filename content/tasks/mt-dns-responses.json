@@ -1,0 +1,10 @@
+{
+  "id": "mt-dns-responses",
+  "prompt": "DNS responses",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "dns.flags.response == 1"
+  ],
+  "stratum": "L4"
+}

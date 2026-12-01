@@ -1,0 +1,10 @@
+{
+  "id": "mt-src-client",
+  "prompt": "packets coming from 10.0.0.10",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "ip.src == 10.0.0.10"
+  ],
+  "stratum": "L3"
+}

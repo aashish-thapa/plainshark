@@ -1,0 +1,10 @@
+{
+  "id": "ta-retransmit",
+  "prompt": "retransmitted TCP segments",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/tcp-anomalies.pcap",
+  "reference_filters": [
+    "tcp.analysis.retransmission"
+  ],
+  "stratum": "L4"
+}

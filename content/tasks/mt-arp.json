@@ -1,0 +1,10 @@
+{
+  "id": "mt-arp",
+  "prompt": "ARP packets",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "arp"
+  ],
+  "stratum": "L1"
+}

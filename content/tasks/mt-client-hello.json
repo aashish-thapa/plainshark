@@ -1,0 +1,10 @@
+{
+  "id": "mt-client-hello",
+  "prompt": "TLS client hello messages",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "tls.handshake.type == 1"
+  ],
+  "stratum": "L4"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "mt-large-frames",
+  "prompt": "packets larger than 100 bytes",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "frame.len > 100"
+  ],
+  "stratum": "L3"
+}

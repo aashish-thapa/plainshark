@@ -1,0 +1,11 @@
+{
+  "id": "mt-not-arp",
+  "prompt": "everything except ARP",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "not arp",
+    "!arp"
+  ],
+  "stratum": "L2"
+}

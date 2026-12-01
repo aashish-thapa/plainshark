@@ -1,0 +1,10 @@
+{
+  "id": "ta-reset",
+  "prompt": "TCP connections that were reset",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/tcp-anomalies.pcap",
+  "reference_filters": [
+    "tcp.flags.reset == 1"
+  ],
+  "stratum": "L4"
+}

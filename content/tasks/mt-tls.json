@@ -1,0 +1,10 @@
+{
+  "id": "mt-tls",
+  "prompt": "TLS traffic",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "tls"
+  ],
+  "stratum": "L1"
+}
