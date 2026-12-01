@@ -164,13 +164,17 @@ def _check_one(task, content_root, adapters, build) -> Optional[str]:
             return f"fixture not found: {task.fixture}"
 
         all_frames = adapter.select(_MATCH_ALL, str(fixture_path))
+        if all_frames is None:
+            # The match-all filter failed, so tshark itself can't read the fixture
+            # (missing/broken tshark, bad env) — not a problem with the references.
+            return f"tshark could not read the fixture (check tshark/environment): {task.fixture}"
         for reference in task.reference_filters:
             frames = adapter.select(reference, str(fixture_path))
             if frames is None:
                 return f"reference does not compile: {reference!r}"
             if not frames:
                 return f"reference selects no frames (trivial): {reference!r}"
-            if all_frames is not None and frames == all_frames:
+            if frames == all_frames:
                 return f"reference selects every frame (trivial): {reference!r}"
         return None
     except Exception as exc:  # keep checking the rest of the set

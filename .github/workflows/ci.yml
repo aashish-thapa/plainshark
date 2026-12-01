@@ -8,8 +8,10 @@ on:
 jobs:
   test:
     name: tests (py${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    # pinned: ubuntu-latest (26.04) dropped setup-python's 3.9 build
+    runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.9", "3.11", "3.13"]
     steps:
@@ -22,7 +24,7 @@ jobs:
 
   content-gate:
     name: ground truth is executable and non-trivial
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -35,7 +37,9 @@ jobs:
       - run: pip install -e ".[dev]" scapy
       - name: Regenerate example fixtures
         run: python scripts/make_example_fixtures.py
+      # setup-python exports LD_LIBRARY_PATH to its own lib dir; tshark inherits it
+      # and fails to load system libs, so clear it for the tshark-invoking steps.
       - name: Every reference compiles and selects a non-trivial frame set
-        run: plainshark check
+        run: env -u LD_LIBRARY_PATH plainshark check
       - name: Sanity-grade the naive baseline
-        run: plainshark score --provider naive
+        run: env -u LD_LIBRARY_PATH plainshark score --provider naive
