@@ -68,6 +68,7 @@ def cmd_score(args: argparse.Namespace) -> int:
         base_url=args.base_url,
         model=args.model,
         api_key_env=args.api_key_env,
+        timeout=args.timeout,
     )
     provider = build_provider(args.provider, config)
     results = run(tasks, provider, content_root)
@@ -146,6 +147,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--api-key-env",
         default=defaults.api_key_env,
         help="env var holding the API key; local endpoints can ignore it",
+    )
+    score.add_argument(
+        "--timeout",
+        type=float,
+        default=defaults.timeout,
+        help="per-call timeout in seconds (raise it for slow local CPU inference)",
     )
 
     return parser

@@ -21,6 +21,8 @@ class ProviderConfig:
     api_key_env: str = "OPENAI_API_KEY"
     temperature: float = 0.0
     timeout: float = 60.0
+    # A filter is one line; cap output so the model can't ramble (and stays fast).
+    max_tokens: int = 64
 
 
 class ProviderCallError(RuntimeError):
@@ -63,6 +65,7 @@ class OpenAICompatibleProvider:
         body = {
             "model": self._config.model,
             "temperature": self._config.temperature,
+            "max_tokens": self._config.max_tokens,
             "messages": [
                 {"role": "system", "content": _SYSTEM_TEMPLATE.format(label=label)},
                 {"role": "user", "content": prompt},
