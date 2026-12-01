@@ -112,6 +112,12 @@ def cmd_ask(args: argparse.Namespace) -> int:
 
 
 def cmd_grep(args: argparse.Namespace) -> int:
+    if not Path(args.pcap).exists():
+        print(f"no such capture file: {args.pcap}", file=sys.stderr)
+        print("point it at a real .pcap — e.g. content/fixtures/real/udp.pcap, or "
+              "record one with:  tshark -w mycapture.pcap", file=sys.stderr)
+        return 1
+
     query = " ".join(args.query)
     filter_str = _translate(args, query)
     if filter_str is None:
