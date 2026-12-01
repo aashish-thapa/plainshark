@@ -5,8 +5,11 @@ import argparse
 import os
 import shutil
 import sys
+import urllib.request
 from pathlib import Path
 from typing import List, Optional
+
+CACHE_DIR = Path.home() / ".cache" / "plainshark"
 
 from .display import TsharkNotFound, format_packets, matching_packets
 from .providers import PROVIDER_BUILDERS, ProviderConfig, build_provider
@@ -50,6 +53,33 @@ def _translate(args: argparse.Namespace, query: str) -> Optional[str]:
         return None
 
 
+def _default_model() -> str:
+    cached = CACHE_DIR / "model.gguf"
+    if cached.exists():
+        return str(cached)
+    return "training/out/plainshark-ft-q4.gguf"
+
+
+def cmd_setup(args: argparse.Namespace) -> int:
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    dest = CACHE_DIR / "model.gguf"
+    url = f"https://huggingface.co/{args.repo}/resolve/main/{args.file}"
+    print(f"downloading {url}", file=sys.stderr)
+
+    def progress(block, block_size, total):
+        if total > 0:
+            pct = min(100, block * block_size * 100 // total)
+            print(f"\r  {pct:3d}%", end="", file=sys.stderr)
+
+    try:
+        urllib.request.urlretrieve(url, dest, reporthook=progress)
+    except Exception as exc:
+        print(f"\ndownload failed: {exc}", file=sys.stderr)
+        return 1
+    print(f"\nmodel ready: {dest}\nnow run:  plainshark serve")
+    return 0
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     binary = shutil.which("llama-server")
     if binary is None:
@@ -57,9 +87,12 @@ def cmd_serve(args: argparse.Namespace) -> int:
         print("  NixOS: ./scripts/serve.sh", file=sys.stderr)
         print("  else:  install llama.cpp, then rerun", file=sys.stderr)
         return 1
-    if not Path(args.model_path).exists():
-        print(f"model not found: {args.model_path}", file=sys.stderr)
+    model_path = args.model_path or _default_model()
+    if not Path(model_path).exists():
+        print(f"model not found: {model_path}", file=sys.stderr)
+        print("run 'plainshark setup --repo <hf-repo>' to download it.", file=sys.stderr)
         return 1
+    args.model_path = model_path
     print(f"serving {args.model_path} on :{args.port}", file=sys.stderr)
     os.execv(binary, [binary, "-m", args.model_path, "--port", str(args.port),
                       "--jinja", "-c", "2048", "--no-webui"])
@@ -218,9 +251,13 @@ def build_parser() -> argparse.ArgumentParser:
     grep.add_argument("query", nargs="+", help="what you want, in plain English")
     _add_endpoint_args(grep)
 
+    setup = sub.add_parser("setup", help="download the model from HuggingFace")
+    setup.add_argument("--repo", required=True, help="HuggingFace repo id, e.g. you/plainshark-ft")
+    setup.add_argument("--file", default="plainshark-ft-q4.gguf", help="GGUF filename in the repo")
+
     serve = sub.add_parser("serve", help="serve the local model (needs llama.cpp)")
-    serve.add_argument("--model-path", default="training/out/plainshark-ft-q4.gguf",
-                       help="path to the GGUF model")
+    serve.add_argument("--model-path", default=None,
+                       help="path to the GGUF model (default: downloaded model, else training/out)")
     serve.add_argument("--port", type=int, default=8081, help="port to serve on")
 
     sub.add_parser("validate", help="load and validate the task set (shape only)")
@@ -267,6 +304,7 @@ def main(argv: List[str] | None = None) -> int:
     dispatch = {
         "ask": cmd_ask,
         "grep": cmd_grep,
+        "setup": cmd_setup,
         "serve": cmd_serve,
         "validate": cmd_validate,
         "check": cmd_check,

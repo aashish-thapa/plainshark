@@ -57,11 +57,22 @@ continuously-growing dataset. Full method and the generalization story:
 - **Local and private.** Everything — training, grading, serving — runs on your
   machine. No cloud, no API keys required.
 
+## Installing
+
+- **Nix / NixOS (recommended — bundles `tshark` + `llama.cpp`):**
+  ```bash
+  nix run github:aashish-thapa/plainshark -- ask "DNS traffic"
+  nix profile install github:aashish-thapa/plainshark   # then: plainshark ...
+  ```
+- **pipx (isolated, works where pip is externally managed):** `pipx install plainshark`
+- **Model:** `plainshark setup --repo <hf-user>/plainshark-ft` downloads the GGUF
+  to `~/.cache/plainshark/`, which `plainshark serve` then uses.
+
 ## Benchmark / development
 
 ```bash
-pip install -e ".[dev]"
-pytest                          # the scorer's logic, no tshark needed
+pip install -e ".[dev]"             # in a venv if your system Python is managed
+pytest                              # the scorer's logic, no tshark needed
 plainshark validate                 # load and check the task set
 plainshark score --provider naive   # grade a baseline (needs tshark + fixtures)
 ```
@@ -109,6 +120,22 @@ The point of the project is that you can contribute a test case without reading
 the engine. Add a `content/tasks/*.json` with a prompt, a correct reference
 filter, and a fixture; CI grades that the reference actually compiles and selects
 a non-trivial set. (Contribution flow and CI: coming with the first fixtures.)
+
+## Publishing (maintainers)
+
+Everything is in place; shipping to the world is three uploads:
+
+```bash
+# 1. the model -> HuggingFace (so `plainshark setup` can fetch it)
+huggingface-cli upload <hf-user>/plainshark-ft training/out/plainshark-ft-q4.gguf
+
+# 2. the package -> PyPI (so `pipx install plainshark` works)
+pip install -e ".[publish]"
+python -m build && twine upload dist/*
+
+# 3. the repo -> GitHub (CI runs on push; enables `nix run github:...`)
+gh repo create plainshark --public --source . --push
+```
 
 ## License
 
