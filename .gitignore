@@ -14,3 +14,6 @@ training/out/
 
 # generated training data (reproducible via training/build_dataset.py)
 training/data/
+
+# secret: PyPI token (never commit)
+pypy.txt
