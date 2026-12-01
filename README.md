@@ -1,38 +1,63 @@
 # plainshark
 
-**An open, local, execution-graded benchmark for turning plain English into network filters — and, later, a small model that does it offline.**
+**Turn plain English into Wireshark / tshark filters, with a small model that runs
+offline on your own machine — plus the execution-graded benchmark that proves it.**
 
 ```
-"TCP packets that were retransmitted"   ->   tcp.analysis.retransmission
-"HTTP traffic that is not on port 80"   ->   http && tcp.port != 80
+$ plainshark ask "TCP packets that were retransmitted"
+TCP packets that were retransmitted  ->  tcp.analysis.retransmission
+
+$ plainshark grep capture.pcap "the SMTP traffic"
+#   Time    Source                  Destination             Proto  Info
+4   0.437   2607:f8b0:400c:c03::1a  2001:470:e5bf:dead:49…  SMTP   S: 220 mx.google.com ESMTP …
+3 packet(s)
 ```
 
-Most "AI for networking" tools grade themselves on vibes. plainshark grades by
-**running** the generated filter against a real packet capture and checking it
-selected exactly the right packets. The number is honest because the machine
-checks it, not a language model.
+You describe what you want; it finds the packets. No memorizing Wireshark's
+thousands of field names. The model is ~940 MB, runs on **CPU**, and nothing
+leaves your machine.
 
-> In the spirit of the `nl2bash` → `nl2sh` benchmarks, but for the network wire:
-> plain English in, an executable packet filter out, graded by execution.
+## Install & use
 
-## Why this is different
+```bash
+pip install -e .          # or: pipx install .
+plainshark serve &        # start the local model (needs llama.cpp on PATH)
+plainshark ask  "failed TLS handshakes"
+plainshark grep capture.pcap "DNS responses"
+```
 
-- **Score packet sets, not filter text.** Two different filters that select the
-  same frames are equally correct. Ground truth is *executed*, never hand-labeled.
-- **Thin engine, community content.** The engine (scorer, adapters, CLI) is small
-  and stable. The value — the tasks — grows by contribution. Adding a task is a
-  JSON file; adding a tool is one adapter. You never touch the engine to add value.
-- **Local and private.** Grading shells out to `tshark`; nothing leaves your
-  machine. The eventual model is meant to run offline on CPU.
+On NixOS, `./scripts/serve.sh` launches llama.cpp via nix. `ask`/`grep` talk to any
+OpenAI-compatible endpoint (`--base-url`), so you can also point them at Ollama or
+a cloud API.
 
-## Status
+## How good is it? (measured, not claimed)
 
-Early scaffold. The engine, scorer, CLI, and example tasks are here. The fixtures
-(the `.pcap` files tasks run against) and the fine-tuned model are **not yet**;
-see `content/fixtures/README.md`. The benchmark ships before the model — on
-purpose, so the headline number is proven before anyone trains anything.
+plainshark grades by **running** the generated filter against real captures and
+checking it selected exactly the right packets — no LLM-as-judge. On a 42-task
+benchmark (26 synthetic + 12 independent on real pcaps + 4 held-out):
 
-## Quickstart
+| | common fields | real-pcap, unseen fields | held-out protocol |
+|---|---|---|---|
+| naive keyword | 31% | 0% | — |
+| Qwen-1.5B untuned | 50% | 17% | — |
+| **fine-tuned (offline Q4)** | **92%** | **~92–100%** | **0/4** |
+
+**Honest:** strong on common filters; weaker on compound boolean logic and on
+protocols it was trained on *nothing* for (the held-out SCTP frontier is 0/4). It
+learns patterns, not magic numbers — which is why the project is benchmark + a
+continuously-growing dataset. Full method and the generalization story:
+`training/README.md`.
+
+## Why the benchmark is different
+
+- **Score packet sets, not filter text.** Two filters that select the same frames
+  are equally correct. Ground truth is *executed*, never hand-labeled.
+- **Thin engine, community content.** Adding a task is a JSON file; adding a tool
+  is one adapter. You never touch the engine to add value.
+- **Local and private.** Everything — training, grading, serving — runs on your
+  machine. No cloud, no API keys required.
+
+## Benchmark / development
 
 ```bash
 pip install -e ".[dev]"

@@ -1,18 +1,105 @@
-"""Command line entry point: validate the task set, or score a provider against it."""
+"""Command line entry point: ask for a filter, grep a pcap, or run the benchmark."""
 from __future__ import annotations
 
 import argparse
+import os
+import shutil
 import sys
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
+from .display import TsharkNotFound, format_packets, matching_packets
 from .providers import PROVIDER_BUILDERS, ProviderConfig, build_provider
+from .providers.openai_compat import ProviderCallError
 from .runner import TaskResult, check_tasks, run, summarize
 from .task import TaskError, load_tasks
+
+TOOL = "wireshark-display-filter"
+LOCAL_ENDPOINT = "http://localhost:8081/v1"
 
 
 def _tasks_dir(content_root: Path) -> Path:
     return content_root / "tasks"
+
+
+def _endpoint_config(args: argparse.Namespace) -> ProviderConfig:
+    return ProviderConfig(
+        base_url=args.base_url,
+        model=args.model,
+        api_key_env=args.api_key_env,
+        timeout=args.timeout,
+    )
+
+
+def _add_endpoint_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--base-url", default=LOCAL_ENDPOINT,
+                        help=f"OpenAI-compatible model endpoint (default: {LOCAL_ENDPOINT})")
+    parser.add_argument("--model", default="plainshark", help="model name to request")
+    parser.add_argument("--api-key-env", default="PLAINSHARK_KEY",
+                        help="env var holding an API key; local endpoints ignore it")
+    parser.add_argument("--timeout", type=float, default=60.0, help="per-call timeout (s)")
+
+
+def _translate(args: argparse.Namespace, query: str) -> Optional[str]:
+    provider = build_provider("openai", _endpoint_config(args))
+    try:
+        return provider.generate(query, TOOL)
+    except ProviderCallError as exc:
+        print(f"error: could not reach the model ({exc}).", file=sys.stderr)
+        print("is the server running?  ->  plainshark serve", file=sys.stderr)
+        return None
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    binary = shutil.which("llama-server")
+    if binary is None:
+        print("llama-server (llama.cpp) not found on PATH.", file=sys.stderr)
+        print("  NixOS: ./scripts/serve.sh", file=sys.stderr)
+        print("  else:  install llama.cpp, then rerun", file=sys.stderr)
+        return 1
+    if not Path(args.model_path).exists():
+        print(f"model not found: {args.model_path}", file=sys.stderr)
+        return 1
+    print(f"serving {args.model_path} on :{args.port}", file=sys.stderr)
+    os.execv(binary, [binary, "-m", args.model_path, "--port", str(args.port),
+                      "--jinja", "-c", "2048", "--no-webui"])
+    return 0  # unreachable
+
+
+def cmd_ask(args: argparse.Namespace) -> int:
+    query = " ".join(args.query)
+    filter_str = _translate(args, query)
+    if filter_str is None:
+        return 1
+    if args.quiet:
+        print(filter_str)
+    else:
+        print(f"{query}  ->  {filter_str}")
+    return 0
+
+
+def cmd_grep(args: argparse.Namespace) -> int:
+    query = " ".join(args.query)
+    filter_str = _translate(args, query)
+    if filter_str is None:
+        return 1
+    print(f"# {query}  ->  {filter_str}", file=sys.stderr)
+
+    try:
+        packets = matching_packets(str(args.pcap), filter_str)
+    except TsharkNotFound as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    if packets is None:
+        print(f"that filter did not run (the model may have produced an invalid "
+              f"field): {filter_str}", file=sys.stderr)
+        return 2
+    if not packets:
+        print("no packets matched.")
+        return 0
+    print(format_packets(packets))
+    print(f"\n{len(packets)} packet(s)")
+    return 0
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
@@ -120,6 +207,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
+    ask = sub.add_parser("ask", help="translate plain English into a display filter")
+    ask.add_argument("query", nargs="+", help="what you want, in plain English")
+    ask.add_argument("-q", "--quiet", action="store_true",
+                     help="print only the filter (for scripting / $(...))")
+    _add_endpoint_args(ask)
+
+    grep = sub.add_parser("grep", help="find packets in a pcap by describing them")
+    grep.add_argument("pcap", help="path to a .pcap / .pcapng file")
+    grep.add_argument("query", nargs="+", help="what you want, in plain English")
+    _add_endpoint_args(grep)
+
+    serve = sub.add_parser("serve", help="serve the local model (needs llama.cpp)")
+    serve.add_argument("--model-path", default="training/out/plainshark-ft-q4.gguf",
+                       help="path to the GGUF model")
+    serve.add_argument("--port", type=int, default=8081, help="port to serve on")
+
     sub.add_parser("validate", help="load and validate the task set (shape only)")
     sub.add_parser(
         "check", help="verify references compile and are non-trivial (needs tshark)"
@@ -161,13 +264,15 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: List[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.command == "validate":
-        return cmd_validate(args)
-    if args.command == "check":
-        return cmd_check(args)
-    if args.command == "score":
-        return cmd_score(args)
-    parser.error(f"unknown command: {args.command}")
+    dispatch = {
+        "ask": cmd_ask,
+        "grep": cmd_grep,
+        "serve": cmd_serve,
+        "validate": cmd_validate,
+        "check": cmd_check,
+        "score": cmd_score,
+    }
+    return dispatch[args.command](args)
     return 2
 
 
