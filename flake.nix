@@ -15,10 +15,14 @@
         build-system = [ pkgs.python3Packages.setuptools ];
         nativeBuildInputs = [ pkgs.makeWrapper ];
         doCheck = false;
-        # `grep` needs tshark; `serve` needs llama-server. Put them on PATH.
+        # llama-server is bundled (prefix). tshark is a *suffix*: if the system
+        # has one (e.g. programs.wireshark.enable, with capture-capable dumpcap),
+        # prefer it — that's what makes `watch` live-capture work — and fall back
+        # to the bundled wireshark-cli (fine for reading pcap files) otherwise.
         postInstall = ''
           wrapProgram $out/bin/plainshark \
-            --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.wireshark-cli pkgs.llama-cpp ]}
+            --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.llama-cpp ]} \
+            --suffix PATH : ${pkgs.lib.makeBinPath [ pkgs.wireshark-cli ]}
         '';
       };
     in {
