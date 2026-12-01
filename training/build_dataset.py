@@ -206,7 +206,9 @@ def common_intent_pairs() -> Iterator[Pair]:
     yield ("traffic on the HTTPS port", "tcp.port == 443")
     # "everything" is the `frame` protocol (present in every packet)
     for nl in ["all traffic", "show everything", "every packet", "all packets",
-               "show all packets", "capture everything"]:
+               "show all packets", "capture everything", "what is the traffic right now",
+               "what's happening on the network", "current traffic", "show me the traffic",
+               "live traffic", "what's going on"]:
         yield (nl, "frame")
     # failed / broken TLS = a fatal TLS alert
     for nl in ["failed TLS handshakes", "TLS errors", "TLS failures",
