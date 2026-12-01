@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from typing import List
 
-from .providers import PROVIDER_FACTORIES, build_provider
+from .providers import PROVIDER_BUILDERS, ProviderConfig, build_provider
 from .runner import TaskResult, check_tasks, run, summarize
 from .task import TaskError, load_tasks
 
@@ -64,7 +64,12 @@ def cmd_score(args: argparse.Namespace) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
-    provider = build_provider(args.provider)
+    config = ProviderConfig(
+        base_url=args.base_url,
+        model=args.model,
+        api_key_env=args.api_key_env,
+    )
+    provider = build_provider(args.provider, config)
     results = run(tasks, provider, content_root)
     _print_results(results, provider.name)
     return 0
@@ -123,8 +128,24 @@ def build_parser() -> argparse.ArgumentParser:
     score.add_argument(
         "--provider",
         default="naive",
-        choices=sorted(PROVIDER_FACTORIES),
+        choices=sorted(PROVIDER_BUILDERS),
         help="which candidate provider to grade (default: naive)",
+    )
+    defaults = ProviderConfig()
+    score.add_argument(
+        "--base-url",
+        default=defaults.base_url,
+        help="OpenAI-compatible endpoint (e.g. http://localhost:11434/v1 for Ollama)",
+    )
+    score.add_argument(
+        "--model",
+        default=defaults.model,
+        help="model id to request from the endpoint",
+    )
+    score.add_argument(
+        "--api-key-env",
+        default=defaults.api_key_env,
+        help="env var holding the API key; local endpoints can ignore it",
     )
 
     return parser
