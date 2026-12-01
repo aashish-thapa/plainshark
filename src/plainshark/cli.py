@@ -99,18 +99,24 @@ def cmd_watch(args: argparse.Namespace) -> int:
     filter_str = _translate(args, query)
     if filter_str is None:
         return 1
-    where = args.iface or "default interface"
-    print(f"# watching {where}: {query}  ->  {filter_str}   (Ctrl-C to stop)", file=sys.stderr)
+
+    # Default to capturing ALL interfaces on Linux (`-i any`) so `watch` just works
+    # regardless of which interface traffic is on. tshark's own default often picks
+    # an idle NIC. macOS libpcap has no "any", so fall back to tshark's default there.
+    iface = args.iface or ("any" if sys.platform.startswith("linux") else None)
+    print(f"# watching {iface or 'default interface'}: {query}  ->  {filter_str}   "
+          f"(Ctrl-C to stop)", file=sys.stderr)
 
     cmd = [tshark, "-l"]
-    if args.iface:
-        cmd += ["-i", args.iface]
+    if iface:
+        cmd += ["-i", iface]
     cmd += ["-Y", filter_str, "-T", "fields", "-E", "separator=/t"]
     for column in COLUMNS:
         cmd += ["-e", column]
 
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
     print(stream_header())
+    print("listening… (no matches yet; Ctrl-C to stop)", file=sys.stderr)
     matched = 0
     try:
         for line in proc.stdout:
@@ -319,7 +325,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     watch = sub.add_parser("watch", help="watch LIVE traffic matching a description")
     watch.add_argument("query", nargs="+", help="what to watch for, in plain English")
-    watch.add_argument("-i", "--iface", help="network interface (default: tshark's default)")
+    watch.add_argument("-i", "--iface",
+                       help="network interface (default: 'any' on Linux — all interfaces)")
     watch.add_argument("-c", "--count", type=int, help="stop after this many matching packets")
     _add_endpoint_args(watch)
 
