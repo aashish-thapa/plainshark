@@ -1,142 +1,141 @@
-# plainshark
+<div align="center">
 
-**Turn plain English into Wireshark / tshark filters, with a small model that runs
-offline on your own machine — plus the execution-graded benchmark that proves it.**
+# 🦈 plainshark
 
-```
+**Turn plain English into Wireshark / tshark filters — with a small model that runs offline on your own machine.**
+
+[![PyPI](https://img.shields.io/pypi/v/plainshark.svg)](https://pypi.org/project/plainshark/)
+[![Python](https://img.shields.io/pypi/pyversions/plainshark.svg)](https://pypi.org/project/plainshark/)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+[![CI](https://github.com/aashish-thapa/plainshark/actions/workflows/ci.yml/badge.svg)](https://github.com/aashish-thapa/plainshark/actions/workflows/ci.yml)
+[![Model](https://img.shields.io/badge/🤗-plainshark--ft-yellow)](https://huggingface.co/iamaashishthapa/plainshark-ft)
+
+</div>
+
+```console
 $ plainshark ask "TCP packets that were retransmitted"
-TCP packets that were retransmitted  ->  tcp.analysis.retransmission
+tcp.analysis.retransmission
 
 $ plainshark grep capture.pcap "the SMTP traffic"
 #   Time    Source                  Destination             Proto  Info
 4   0.437   2607:f8b0:400c:c03::1a  2001:470:e5bf:dead:49…  SMTP   S: 220 mx.google.com ESMTP …
 3 packet(s)
+
+$ plainshark watch "DNS queries"            # live, off the wire
 ```
 
-You describe what you want; it finds the packets. No memorizing Wireshark's
-thousands of field names. The model is ~940 MB, runs on **CPU**, and nothing
-leaves your machine.
+You describe what you want; plainshark finds the packets. No memorizing Wireshark's
+thousands of field names. The model is **~940 MB, runs on CPU, and nothing leaves
+your machine** — no API keys, no cloud.
 
-## Install & use
+---
+
+## Features
+
+- 🗣️ **Plain English → display filter.** `ask` gives you the filter; `grep` applies it to a `.pcap`; `watch` streams live traffic.
+- 🔌 **Fully offline.** A fine-tuned 1.5B model served locally via llama.cpp. Private by default.
+- 📊 **Honestly measured.** Every claim is backed by an *execution-graded* benchmark — the generated filter is run and checked against real packets, not judged by another model.
+- 🧩 **Pluggable & hackable.** Adding a benchmark task is one JSON file; adding a target tool is one adapter.
+
+## Install
 
 ```bash
-pip install -e .          # or: pipx install .
-plainshark serve &        # start the local model (needs llama.cpp on PATH)
-plainshark ask  "failed TLS handshakes"
-plainshark grep capture.pcap "DNS responses"
+# PyPI (any platform)
+pipx install plainshark
+
+# Nix / NixOS — bundles tshark + llama.cpp, wires up live capture
+nix run github:aashish-thapa/plainshark -- ask "DNS traffic"
+nix profile install github:aashish-thapa/plainshark
 ```
 
-On NixOS, `./scripts/serve.sh` launches llama.cpp via nix. `ask`/`grep` talk to any
-OpenAI-compatible endpoint (`--base-url`), so you can also point them at Ollama or
-a cloud API.
+Then grab the model (~940 MB) and start it:
 
-## How good is it? (measured, not claimed)
+```bash
+plainshark setup --repo iamaashishthapa/plainshark-ft   # downloads the GGUF
+plainshark serve                                        # local model, CPU, offline
+```
+
+## Usage
+
+```bash
+plainshark ask  "HTTP POST requests"                 # -> http.request.method == "POST"
+plainshark grep ~/dump.pcap "traffic to 8.8.8.8"     # -> matching packets, as a table
+plainshark watch "TLS client hello"                  # -> live capture (needs capture perms)
+plainshark ask -q "all DNS traffic" | pbcopy         # -q prints just the filter
+```
+
+- `grep`/`watch` need `tshark`; the Nix install bundles it, or install Wireshark CLI.
+- `watch` needs capture permissions. On NixOS: `programs.wireshark.enable = true;` and add your user to the `wireshark` group.
+- `ask`/`grep`/`watch` speak the OpenAI API (`--base-url`), so you can also point them at Ollama or a cloud model.
+
+## How good is it?
 
 plainshark grades by **running** the generated filter against real captures and
 checking it selected exactly the right packets — no LLM-as-judge. On a 42-task
-benchmark (26 synthetic + 12 independent on real pcaps + 4 held-out):
+benchmark (26 synthetic · 12 independent on real pcaps · 4 held-out):
 
-| | common fields | real-pcap, unseen fields | held-out protocol |
-|---|---|---|---|
-| naive keyword | 31% | 0% | — |
-| Qwen-1.5B untuned | 50% | 17% | — |
-| **fine-tuned (offline Q4)** | **92%** | **~92–100%** | **0/4** |
+| model | common fields | unseen fields (real pcaps) | held-out protocol |
+|---|:---:|:---:|:---:|
+| naive keyword baseline | 31% | 0% | — |
+| Qwen2.5-Coder-1.5B (untuned) | 50% | 17% | — |
+| **plainshark-ft (offline Q4)** | **92%** | **~92–100%** | **0/4** |
 
-**Honest:** strong on common filters; weaker on compound boolean logic and on
-protocols it was trained on *nothing* for (the held-out SCTP frontier is 0/4). It
-learns patterns, not magic numbers — which is why the project is benchmark + a
-continuously-growing dataset. Full method and the generalization story:
-`training/README.md`.
+> **Honest limitations.** Strong on common filters; weaker on compound boolean
+> logic (`X and not Y`) and on protocols it was trained on *nothing* for (the
+> held-out SCTP frontier is `0/4`). It generalizes *patterns*, not *magic numbers*
+> — which is exactly why the project is **benchmark + a continuously-growing
+> dataset**. Full method and the generalization story: [`training/README.md`](training/README.md).
 
-## Why the benchmark is different
+## Why it's built this way
 
-- **Score packet sets, not filter text.** Two filters that select the same frames
-  are equally correct. Ground truth is *executed*, never hand-labeled.
-- **Thin engine, community content.** Adding a task is a JSON file; adding a tool
-  is one adapter. You never touch the engine to add value.
-- **Local and private.** Everything — training, grading, serving — runs on your
-  machine. No cloud, no API keys required.
+Most "AI for networking" tools grade themselves on vibes. plainshark is a
+**benchmark first, model second**:
 
-## Installing
+- **Score packet *sets*, not filter *text*.** Two filters that select the same
+  frames are equally correct; ground truth is executed, never hand-labeled.
+- **The miss is the feature.** When the model gets a real query wrong, that query
+  becomes a benchmark task and a training example — retrain in ~20 s, and the fix
+  is *measurable*. That loop is the whole roadmap.
 
-- **Nix / NixOS (recommended — bundles `tshark` + `llama.cpp`):**
-  ```bash
-  nix run github:aashish-thapa/plainshark -- ask "DNS traffic"
-  nix profile install github:aashish-thapa/plainshark   # then: plainshark ...
-  ```
-- **pipx (isolated, works where pip is externally managed):** `pipx install plainshark`
-- **Model:** `plainshark setup --repo iamaashishthapa/plainshark-ft` downloads the GGUF
-  to `~/.cache/plainshark/`, which `plainshark serve` then uses.
+## Contributing a task
 
-## Benchmark / development
-
-```bash
-pip install -e ".[dev]"             # in a venv if your system Python is managed
-pytest                              # the scorer's logic, no tshark needed
-plainshark validate                 # load and check the task set
-plainshark score --provider naive   # grade a baseline (needs tshark + fixtures)
-```
-
-`naive` is a deliberately dumb keyword baseline. Its job is to **fail** — if it
-scores well, the task set is too easy and needs harder cases.
-
-## How a task works
+You can improve the benchmark without reading the engine — add a JSON file:
 
 ```json
 {
-  "id": "l4-tcp-retransmissions",
-  "prompt": "TCP packets that were retransmitted",
+  "id": "l4-tcp-resets",
+  "prompt": "TCP connections that were reset",
   "tool": "wireshark-display-filter",
-  "fixture": "fixtures/tcp-retransmits.pcap",
-  "reference_filters": ["tcp.analysis.retransmission"],
+  "fixture": "fixtures/real/tcp.pcap",
+  "reference_filters": ["tcp.flags.reset == 1"],
   "stratum": "L4"
 }
 ```
 
-The reference filter is the label: run it against the fixture and the frames it
-selects are the correct answer. A candidate passes if it selects the same set.
-Tasks are stratified L1 (single field) through L5 (stateful) so results show
-*where* a model breaks, not just an average.
+CI runs `plainshark check`, which verifies your reference filter compiles and
+selects a non-trivial packet set.
 
-## Architecture
-
-```
-engine (yours, stable)              content (community, grows)
-  scoring.py   set comparison         tasks/     one JSON per task
-  task.py      load + validate        fixtures/  the captures tasks run against
-  adapters/    one per tool  <------- referenced by task.tool
-  providers/   one per candidate source (naive | model | api | base)
-  runner.py    orchestrates tasks x providers
-  cli.py       validate | score
-```
-
-- A new target tool (tcpdump/BPF, `dig`, nftables) = a new **adapter**.
-- A new candidate (your fine-tune, GPT-4, the base model) = a new **provider**.
-- Neither touches the scorer.
-
-## Contributing
-
-The point of the project is that you can contribute a test case without reading
-the engine. Add a `content/tasks/*.json` with a prompt, a correct reference
-filter, and a fixture; CI grades that the reference actually compiles and selects
-a non-trivial set. (Contribution flow and CI: coming with the first fixtures.)
-
-## Publishing (maintainers)
-
-Everything is in place; shipping to the world is three uploads:
+## Development
 
 ```bash
-# 1. the model -> HuggingFace (so `plainshark setup` can fetch it)
-huggingface-cli upload iamaashishthapa/plainshark-ft training/out/plainshark-ft-q4.gguf
-
-# 2. the package -> PyPI (so `pipx install plainshark` works)
-pip install -e ".[publish]"
-python -m build && twine upload dist/*
-
-# 3. the repo -> GitHub (CI runs on push; enables `nix run github:...`)
-gh repo create plainshark --public --source . --push
+pip install -e ".[dev]"             # in a venv if your system Python is managed
+pytest                              # engine logic, no tshark needed
+plainshark score --provider naive   # grade a baseline (needs tshark + fixtures)
 ```
+
+Architecture: a small, stable engine (`scoring` · `adapters` · `providers` ·
+`display` · `cli`) plus a community-owned content layer (`content/tasks` +
+`content/fixtures`). A new target tool is a new adapter; a new candidate model is
+a new provider; neither touches the scorer.
+
+## Acknowledgements
+
+Built on [Qwen2.5-Coder](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct),
+served with [llama.cpp](https://github.com/ggml-org/llama.cpp). Benchmark fixtures
+include BSD-licensed captures from
+[corelight/community-id-spec](https://github.com/corelight/community-id-spec). In
+the lineage of the `nl2bash` → `nl2sh` benchmarks, for the network wire.
 
 ## License
 
-Apache-2.0.
+[Apache-2.0](LICENSE).
