@@ -124,9 +124,84 @@ def combination_pairs() -> Iterator[Pair]:
         yield (f"{la} and not {lb}", f"{fa} && !{fb}")
 
 
+# --- broadened field coverage (values/phrasings kept distinct from the eval set) ---
+
+def more_protocol_pairs() -> Iterator[Pair]:
+    for proto, names in [
+        ("smtp", ["email over SMTP", "SMTP mail traffic"]),
+        ("ssh", ["SSH sessions", "SSH traffic"]),
+        ("ftp", ["FTP traffic", "file transfer over FTP"]),
+        ("ntp", ["NTP time sync traffic", "NTP packets"]),
+        ("snmp", ["SNMP traffic", "SNMP monitoring packets"]),
+        ("sip", ["SIP signalling", "SIP VoIP traffic"]),
+        ("telnet", ["Telnet sessions", "Telnet traffic"]),
+        ("tftp", ["TFTP traffic", "trivial file transfer traffic"]),
+    ]:
+        for nl in names:
+            yield (nl, proto)
+
+
+def ipv6_pairs() -> Iterator[Pair]:
+    yield ("IPv6 traffic", "ipv6")
+    for host in ["2001:db8::1", "fe80::1", "2606:4700:4700::1111", "::1"]:
+        yield (f"IPv6 packets from {host}", f"ipv6.src == {host}")
+        yield (f"IPv6 packets to {host}", f"ipv6.dst == {host}")
+        yield (f"IPv6 traffic involving {host}", f"ipv6.addr == {host}")
+
+
+def icmpv6_pairs() -> Iterator[Pair]:
+    yield ("ICMPv6 traffic", "icmpv6")
+    for type_num, name in [
+        (128, "ICMPv6 echo request"), (129, "ICMPv6 echo reply"),
+        (135, "neighbor solicitation"), (136, "neighbor advertisement"),
+        (134, "router advertisement"),
+    ]:
+        yield (f"{name} messages", f"icmpv6.type == {type_num}")
+
+
+def direction_port_pairs() -> Iterator[Pair]:
+    for num in [443, 22, 8080, 123, 161]:
+        yield (f"traffic to destination port {num}", f"tcp.dstport == {num}")
+        yield (f"traffic from source port {num}", f"tcp.srcport == {num}")
+    yield ("traffic to UDP destination port 53", "udp.dstport == 53")
+
+
+def more_flag_pairs() -> Iterator[Pair]:
+    yield ("TCP packets with the PUSH flag", "tcp.flags.push == 1")
+    yield ("TCP packets with the URGENT flag", "tcp.flags.urg == 1")
+    yield ("pure ACK packets", "tcp.flags.ack == 1 && tcp.len == 0")
+
+
+def tcp_field_pairs() -> Iterator[Pair]:
+    yield ("TCP segments carrying data", "tcp.len > 0")
+    yield ("empty TCP segments", "tcp.len == 0")
+    yield ("packets in TCP stream 0", "tcp.stream == 0")
+    yield ("packets with a small TCP window", "tcp.window_size < 1000")
+
+
+def more_dns_pairs() -> Iterator[Pair]:
+    yield ("DNS answers containing an A record", "dns.a")
+    yield ("DNS queries for A records", "dns.qry.type == 1")
+    yield ("DNS queries for AAAA records", "dns.qry.type == 28")
+
+
+def more_http_pairs() -> Iterator[Pair]:
+    yield ("HTTP requests carrying a URI", "http.request.uri")
+    yield ("HTTP requests to a given host", 'http.host')
+    yield ("requests with a particular user agent", "http.user_agent")
+    yield ("HTTP traffic with cookies", "http.cookie")
+
+
+def sni_pairs() -> Iterator[Pair]:
+    yield ("TLS traffic to a given server name", "tls.handshake.extensions_server_name")
+    yield ("TLS connections by SNI", "tls.handshake.extensions_server_name")
+
+
 GENERATORS = [
     protocol_pairs, port_pairs, flag_pairs, http_pairs, dns_pairs,
     tls_pairs, ip_pairs, compare_pairs, icmp_pairs, combination_pairs,
+    more_protocol_pairs, ipv6_pairs, icmpv6_pairs, direction_port_pairs,
+    more_flag_pairs, tcp_field_pairs, more_dns_pairs, more_http_pairs, sni_pairs,
 ]
 
 
