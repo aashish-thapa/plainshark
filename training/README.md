@@ -36,27 +36,54 @@ and inference never drift.
 - This synthetic seed is a starting point; the next lever on quality is more and
   more-varied pairs (real cheatsheets, paraphrases, harder compositions).
 
-## The fine-tune (runs on the local GPU — 12 GB is plenty for a 1.5B QLoRA)
+## The fine-tune (local GPU — verified on an RTX 5070 Ti, 12 GB)
 
-Recipe mirrors the approach that worked for the reference project:
+bf16 LoRA, not QLoRA: a 1.5B fits in 12 GB. Versions pinned and verified on this
+machine: `torch 2.11.0+cu128`, `transformers 5.25.0`, `peft 0.22.0`,
+`accelerate 1.16.0`, `datasets 5.2.0`. On NixOS the `training/run.sh` wrapper
+supplies what pip-torch needs (libstdc++, libcuda, `TRITON_LIBCUDA_PATH`, and
+`Python.h` on `CPATH` for Triton's runtime compile).
 
-- Base: `Qwen/Qwen2.5-Coder-1.5B-Instruct`
-- Method: LoRA (r=32, alpha=64, dropout=0.05), target = all linear layers
-- LR 2e-4 cosine, ~2 epochs, seq len 512, bf16
-- Merge to base, convert to GGUF, quantize (Q4_K_M) for offline serving
+```bash
+training/run.sh python training/train.py     # LoRA + merge -> training/out/merged
+```
 
-`train.py` is added once the GPU build is up and the exact `transformers` /
-`peft` / `trl` versions are pinned and verified on this machine (no guessed APIs).
+Recipe: `Qwen/Qwen2.5-Coder-1.5B-Instruct`, LoRA r=32 / alpha=64 / dropout=0.05,
+all linear layers, LR 2e-4 cosine, 3 epochs, bf16. ~18 s on the GPU for the seed set.
+
+## Result (seed run: 130 training pairs, 26-task eval)
+
+| model | exact | validity |
+|---|---|---|
+| naive keyword baseline | 31% | 81% |
+| Qwen-1.5B untuned | 50% | 62% |
+| **Qwen-1.5B fine-tuned** | **92%** | **96%** |
+
+The fine-tune closes the vocabulary gap: L4 (field-heavy) went 27% -> 100%, L3
+25% -> 100%. The two remaining misses are compound-boolean edge cases.
+
+**Honest caveat:** 26 tasks is small, and the synthetic training set covers the
+same fields the eval tests. This proves the *mechanism* — fine-tuning teaches the
+exact field vocabulary — but the headline number needs a larger, more independent
+benchmark before it means "92%" in general.
 
 ## Measuring
 
-Serve the fine-tuned GGUF via Ollama/llama.cpp, then grade it through the same
-harness as every other provider:
+Direct, on the real merged weights (no conversion — the faithful measurement):
 
 ```bash
-plainshark score --provider openai \
-  --base-url http://localhost:11434/v1 --model plainshark-ft --api-key-env NONE
+nix shell nixpkgs#wireshark-cli --command bash -c \
+  '. .venv-train/bin/activate && training/run.sh python training/eval_hf.py'
 ```
 
-The row that matters: **fine-tuned vs. untuned base vs. naive**, reported with
-confidence intervals once the task set is large enough to make them meaningful.
+Via Ollama (the product serving path):
+
+```bash
+ollama create plainshark-ft -f training/Modelfile --quantize q4_K_M
+plainshark score --provider openai --model plainshark-ft \
+  --base-url http://localhost:11434/v1 --api-key-env NONE
+```
+
+> Known issue: Ollama's current GGUF runner crashes on this model
+> (`llama_sampler_dist_apply` assertion). Serving fix pending; use the direct
+> `eval_hf.py` path for now.

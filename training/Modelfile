@@ -1,0 +1,4 @@
+# Import the fine-tuned merged model into Ollama (auto-converts safetensors).
+#   nix shell nixpkgs#ollama-cuda --impure --command ollama create plainshark-ft -f training/Modelfile
+# Path is relative to this Modelfile's directory.
+FROM ./out/merged
