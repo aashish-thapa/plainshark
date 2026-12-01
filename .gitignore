@@ -17,3 +17,6 @@ training/data/
 
 # secret: PyPI token (never commit)
 pypy.txt
+
+# secret: HuggingFace token (never commit)
+huggingface.txt

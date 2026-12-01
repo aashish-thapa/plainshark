@@ -65,7 +65,7 @@ continuously-growing dataset. Full method and the generalization story:
   nix profile install github:aashish-thapa/plainshark   # then: plainshark ...
   ```
 - **pipx (isolated, works where pip is externally managed):** `pipx install plainshark`
-- **Model:** `plainshark setup --repo <hf-user>/plainshark-ft` downloads the GGUF
+- **Model:** `plainshark setup --repo iamaashishthapa/plainshark-ft` downloads the GGUF
   to `~/.cache/plainshark/`, which `plainshark serve` then uses.
 
 ## Benchmark / development
@@ -127,7 +127,7 @@ Everything is in place; shipping to the world is three uploads:
 
 ```bash
 # 1. the model -> HuggingFace (so `plainshark setup` can fetch it)
-huggingface-cli upload <hf-user>/plainshark-ft training/out/plainshark-ft-q4.gguf
+huggingface-cli upload iamaashishthapa/plainshark-ft training/out/plainshark-ft-q4.gguf
 
 # 2. the package -> PyPI (so `pipx install plainshark` works)
 pip install -e ".[publish]"
