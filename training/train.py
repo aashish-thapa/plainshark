@@ -58,7 +58,7 @@ def to_example(tokenizer, record, max_len: int, im_end_id: int):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", default="training/data/train.jsonl")
+    ap.add_argument("--data", default="training/data")
     ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--out", default="training/out")
     ap.add_argument("--epochs", type=float, default=3.0)
@@ -73,9 +73,11 @@ def main():
         tokenizer.pad_token = tokenizer.eos_token
     im_end_id = tokenizer.convert_tokens_to_ids("<|im_end|>")
 
-    pairs = load_pairs(Path(args.data))
+    data_path = Path(args.data)
+    files = sorted(data_path.glob("*.jsonl")) if data_path.is_dir() else [data_path]
+    pairs = [record for f in files for record in load_pairs(f)]
     examples = [to_example(tokenizer, r, args.max_len, im_end_id) for r in pairs]
-    print(f"loaded {len(examples)} training examples")
+    print(f"loaded {len(examples)} training examples from {[f.name for f in files]}")
     # sanity: show the first example's trainable completion
     first = examples[0]
     trained = [t for t, l in zip(first["input_ids"], first["labels"]) if l != -100]

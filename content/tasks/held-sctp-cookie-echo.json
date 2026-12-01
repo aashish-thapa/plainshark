@@ -1,0 +1,10 @@
+{
+  "id": "held-sctp-cookie-echo",
+  "prompt": "SCTP COOKIE ECHO chunks",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/real/sctp.pcap",
+  "reference_filters": [
+    "sctp.chunk_type == 10"
+  ],
+  "stratum": "L4"
+}

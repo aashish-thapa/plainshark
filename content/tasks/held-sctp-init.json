@@ -1,0 +1,10 @@
+{
+  "id": "held-sctp-init",
+  "prompt": "SCTP INIT chunks",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/real/sctp.pcap",
+  "reference_filters": [
+    "sctp.chunk_type == 1"
+  ],
+  "stratum": "L4"
+}

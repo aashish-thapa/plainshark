@@ -32,5 +32,10 @@ Good starting points — check the per-file terms before redistributing:
 [corelight/community-id-spec](https://github.com/corelight/community-id-spec)
 (`pcaps/`), BSD-3-Clause:
 `tcp.pcap` (HTTP), `udp.pcap` (DNS), `ipv6.pcap` (SMTP over IPv6),
-`icmp6.pcap` (ICMPv6). Tasks named `ind-*` grade against these using fields the
-synthetic training set does **not** cover — a genuine generalization test.
+`icmp6.pcap` (ICMPv6), `sctp.pcap`, `rsvp.pcap`.
+
+- `ind-*` tasks grade against the first four using fields the training set didn't
+  originally cover — a generalization test.
+- `held-*` tasks grade against `sctp.pcap`. **SCTP and RSVP are excluded from all
+  training** (`build_real_dataset.py`), so these measure true generalization to a
+  protocol the model has seen nothing of — a permanent frontier.

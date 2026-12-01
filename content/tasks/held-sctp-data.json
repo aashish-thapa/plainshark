@@ -1,0 +1,10 @@
+{
+  "id": "held-sctp-data",
+  "prompt": "SCTP DATA chunks",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/real/sctp.pcap",
+  "reference_filters": [
+    "sctp.chunk_type == 0"
+  ],
+  "stratum": "L4"
+}

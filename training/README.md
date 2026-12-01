@@ -51,27 +51,36 @@ training/run.sh python training/train.py     # LoRA + merge -> training/out/merg
 Recipe: `Qwen/Qwen2.5-Coder-1.5B-Instruct`, LoRA r=32 / alpha=64 / dropout=0.05,
 all linear layers, LR 2e-4 cosine, 3 epochs, bf16. ~18 s on the GPU for the seed set.
 
+## Data
+
+- **Synthetic** (`build_dataset.py`): templated NL→filter pairs across common fields.
+- **Real vocabulary** (`build_real_dataset.py`): parses `tshark -G fields` —
+  Wireshark's authoritative dictionary of every display-filter field — into
+  `(protocol / field description → exact token)` pairs across ~1,500 protocols.
+  **SCTP and RSVP are excluded** so the `held-*` tasks stay a true frontier.
+
 ## Results
 
-Benchmark = 38 tasks: 26 synthetic (fields overlap training) + 12 independent on
-real pcaps (`content/fixtures/real/`) using fields the training set did not cover.
+Benchmark = 42 tasks: 26 synthetic (fields overlap training) + 12 independent on
+real pcaps + 4 **held-out** (SCTP, trained on nothing).
 
-| model | synthetic 26 | independent 12 |
-|---|---|---|
-| naive keyword | 31% | 0% |
-| Qwen-1.5B untuned | 50% | 17% |
-| Qwen-1.5B fine-tuned (130 pairs) | 92% | 33% |
-| **Qwen-1.5B fine-tuned (192 pairs, broadened)** | **92%** | **92%** |
+| model | synthetic 26 | independent 12 | held-out SCTP 4 |
+|---|---|---|---|
+| naive keyword | 31% | 0% | — |
+| Qwen-1.5B untuned | 50% | 17% | — |
+| fine-tuned, synthetic only (192 pairs) | 92% | 92% | — |
+| **fine-tuned, + real vocab (3,192 pairs)** | **92%** | **100%** | **0/4** |
 
-**The generalization loop.** The v1 fine-tune reverted to its trained vocabulary
-on unseen fields (`icmp` for ICMPv6, `ip.addr` for `ipv6.addr`) → 33%. Broadening
-the training set to cover those field *families* — with different values and
-phrasings than the eval — lifted the independent score to 92%, no regression on
-the 26. Lesson: **coverage in → accuracy out.**
+**Coverage in → accuracy out.** Teaching the field families (synthetic) took the
+independent set 33% → 92%; adding Wireshark's real vocabulary took it to 100%, no
+regression on the 26.
 
-**Honest frontier:** the broadened fields are now in-distribution (the model saw
-novel *values*, same field *names*). A truly held-out probe needs field families
-trained on nothing (e.g. `sctp`, `rsvp` — pcaps available) — the next rigor step.
+**The held-out frontier shows the limit honestly.** On SCTP (trained on nothing)
+the model generalizes the *structure* — it reaches for `sctp.` and the "chunk"
+concept — but invents the exact token/value (`sctp.chunk.data` instead of
+`sctp.chunk_type == 0`). It generalizes patterns, not specifics, and cannot
+hallucinate correct magic numbers. That gap is why the recipe is
+benchmark + continuously-growing real data.
 
 ## Measuring
 
