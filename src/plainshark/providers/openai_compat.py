@@ -29,7 +29,7 @@ class ProviderCallError(RuntimeError):
     """The endpoint could not be reached or returned an error."""
 
 
-_TOOL_LABELS = {
+TOOL_LABELS = {
     "wireshark-display-filter": "Wireshark display filter",
 }
 
@@ -38,6 +38,12 @@ _SYSTEM_TEMPLATE = (
     "Output ONLY the expression, on one line: no quotes, no explanation, no code "
     "fences."
 )
+
+
+def system_prompt(tool: str) -> str:
+    """The system instruction for a tool. Shared by serving and training so a
+    fine-tune sees exactly the prompt it will be served with."""
+    return _SYSTEM_TEMPLATE.format(label=TOOL_LABELS.get(tool, tool))
 
 
 def _extract_filter(content: str) -> str:
@@ -61,13 +67,12 @@ class OpenAICompatibleProvider:
         self.name = f"openai:{config.model}"
 
     def generate(self, prompt: str, tool: str) -> str:
-        label = _TOOL_LABELS.get(tool, tool)
         body = {
             "model": self._config.model,
             "temperature": self._config.temperature,
             "max_tokens": self._config.max_tokens,
             "messages": [
-                {"role": "system", "content": _SYSTEM_TEMPLATE.format(label=label)},
+                {"role": "system", "content": system_prompt(tool)},
                 {"role": "user", "content": prompt},
             ],
         }

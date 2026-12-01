@@ -9,3 +9,6 @@ venv/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+
+# generated training data (reproducible via training/build_dataset.py)
+training/data/
