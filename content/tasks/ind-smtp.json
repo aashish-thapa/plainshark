@@ -1,0 +1,10 @@
+{
+  "id": "ind-smtp",
+  "prompt": "SMTP email traffic",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/real/ipv6.pcap",
+  "reference_filters": [
+    "smtp"
+  ],
+  "stratum": "L1"
+}

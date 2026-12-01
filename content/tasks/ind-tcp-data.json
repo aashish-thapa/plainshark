@@ -1,0 +1,10 @@
+{
+  "id": "ind-tcp-data",
+  "prompt": "TCP packets that carry a payload",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/real/tcp.pcap",
+  "reference_filters": [
+    "tcp.len > 0"
+  ],
+  "stratum": "L4"
+}

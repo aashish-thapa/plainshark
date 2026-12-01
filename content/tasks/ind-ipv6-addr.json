@@ -1,0 +1,10 @@
+{
+  "id": "ind-ipv6-addr",
+  "prompt": "packets to or from fe80::200:86ff:fe05:80da",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/real/icmp6.pcap",
+  "reference_filters": [
+    "ipv6.addr == fe80::200:86ff:fe05:80da"
+  ],
+  "stratum": "L3"
+}

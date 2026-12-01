@@ -1,0 +1,10 @@
+{
+  "id": "ind-tcp-push",
+  "prompt": "TCP packets with the PUSH flag set",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/real/tcp.pcap",
+  "reference_filters": [
+    "tcp.flags.push == 1"
+  ],
+  "stratum": "L4"
+}

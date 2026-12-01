@@ -1,0 +1,10 @@
+{
+  "id": "ind-smtp-port",
+  "prompt": "traffic destined for the SMTP port",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/real/ipv6.pcap",
+  "reference_filters": [
+    "tcp.dstport == 25"
+  ],
+  "stratum": "L3"
+}

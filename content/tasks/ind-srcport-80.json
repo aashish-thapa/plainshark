@@ -1,0 +1,10 @@
+{
+  "id": "ind-srcport-80",
+  "prompt": "packets coming from port 80",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/real/tcp.pcap",
+  "reference_filters": [
+    "tcp.srcport == 80"
+  ],
+  "stratum": "L3"
+}

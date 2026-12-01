@@ -1,0 +1,10 @@
+{
+  "id": "ind-icmpv6-echo-req",
+  "prompt": "ICMPv6 echo requests",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/real/icmp6.pcap",
+  "reference_filters": [
+    "icmpv6.type == 128"
+  ],
+  "stratum": "L4"
+}

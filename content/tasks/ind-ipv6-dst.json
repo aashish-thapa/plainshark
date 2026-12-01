@@ -1,0 +1,10 @@
+{
+  "id": "ind-ipv6-dst",
+  "prompt": "IPv6 packets going to 2607:f8b0:400c:c03::1a",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/real/ipv6.pcap",
+  "reference_filters": [
+    "ipv6.dst == 2607:f8b0:400c:c03::1a"
+  ],
+  "stratum": "L3"
+}

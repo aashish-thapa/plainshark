@@ -1,0 +1,10 @@
+{
+  "id": "ind-http-uri",
+  "prompt": "HTTP requests that include a URI",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/real/tcp.pcap",
+  "reference_filters": [
+    "http.request.uri"
+  ],
+  "stratum": "L4"
+}

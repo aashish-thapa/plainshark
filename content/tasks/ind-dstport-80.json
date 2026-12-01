@@ -1,0 +1,10 @@
+{
+  "id": "ind-dstport-80",
+  "prompt": "packets destined for port 80",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/real/tcp.pcap",
+  "reference_filters": [
+    "tcp.dstport == 80"
+  ],
+  "stratum": "L3"
+}

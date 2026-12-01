@@ -1,0 +1,10 @@
+{
+  "id": "ind-dns-answer",
+  "prompt": "DNS responses that contain an address answer",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/real/udp.pcap",
+  "reference_filters": [
+    "dns.a"
+  ],
+  "stratum": "L4"
+}

@@ -22,6 +22,15 @@ Good starting points — check the per-file terms before redistributing:
 - Netresec's public PCAP collection
 - Captures you generate yourself (preferred: you control the content and license)
 
-> The example tasks reference `web-session.pcap` and `tcp-retransmits.pcap`,
-> which are **not yet committed**. Generate or add them, then run
-> `plainshark score --provider naive` to see the pipeline grade end to end.
+## Committed fixtures
+
+**Synthetic** (regenerate with `python scripts/make_example_fixtures.py`):
+`web-session.pcap`, `tcp-retransmits.pcap`, `mixed-traffic.pcap`,
+`tcp-anomalies.pcap`.
+
+**Real** (`real/`) — the independent test set, from
+[corelight/community-id-spec](https://github.com/corelight/community-id-spec)
+(`pcaps/`), BSD-3-Clause:
+`tcp.pcap` (HTTP), `udp.pcap` (DNS), `ipv6.pcap` (SMTP over IPv6),
+`icmp6.pcap` (ICMPv6). Tasks named `ind-*` grade against these using fields the
+synthetic training set does **not** cover — a genuine generalization test.
