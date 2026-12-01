@@ -10,7 +10,7 @@ import subprocess
 from dataclasses import dataclass
 from typing import List, Optional
 
-_COLUMNS = [
+COLUMNS = [
     "frame.number",
     "frame.time_relative",
     "_ws.col.Source",
@@ -45,7 +45,7 @@ def matching_packets(
         return None
 
     args = [tshark, "-r", pcap, "-Y", filter_str, "-T", "fields", "-E", "separator=/t"]
-    for column in _COLUMNS:
+    for column in COLUMNS:
         args += ["-e", column]
     try:
         result = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
@@ -57,8 +57,8 @@ def matching_packets(
     packets = []
     for line in result.stdout.splitlines():
         parts = line.split("\t")
-        parts += [""] * (len(_COLUMNS) - len(parts))
-        packets.append(Packet(*[p.strip() for p in parts[: len(_COLUMNS)]]))
+        parts += [""] * (len(COLUMNS) - len(parts))
+        packets.append(Packet(*[p.strip() for p in parts[: len(COLUMNS)]]))
     return packets
 
 
@@ -89,3 +89,22 @@ def format_packets(packets: List[Packet], max_addr: int = 24, max_info: int = 60
     lines = [render(headers), render(tuple("-" * w for w in widths))]
     lines += [render(r) for r in rows]
     return "\n".join(lines)
+
+
+# --- live streaming: widths are fixed since rows arrive one at a time ---
+
+_STREAM = [("#", 5), ("Time", 8), ("Source", 24), ("Destination", 24), ("Proto", 7)]
+
+
+def stream_header() -> str:
+    return "  ".join(name.ljust(width) for name, width in _STREAM) + "  Info"
+
+
+def stream_row(packet: Packet, max_info: int = 72) -> str:
+    try:
+        time = f"{float(packet.time):.3f}"
+    except ValueError:
+        time = packet.time
+    fields = [packet.number, time, packet.src, packet.dst, packet.proto]
+    cells = [_truncate(value, width).ljust(width) for value, (_, width) in zip(fields, _STREAM)]
+    return "  ".join(cells) + "  " + _truncate(packet.info, max_info)

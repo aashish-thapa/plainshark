@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import os
 import shutil
+import subprocess
 import sys
 import urllib.request
 from pathlib import Path
@@ -11,7 +12,15 @@ from typing import List, Optional
 
 CACHE_DIR = Path.home() / ".cache" / "plainshark"
 
-from .display import TsharkNotFound, format_packets, matching_packets
+from .display import (
+    COLUMNS,
+    Packet,
+    TsharkNotFound,
+    format_packets,
+    matching_packets,
+    stream_header,
+    stream_row,
+)
 from .providers import PROVIDER_BUILDERS, ProviderConfig, build_provider
 from .providers.openai_compat import ProviderCallError
 from .runner import TaskResult, check_tasks, run, summarize
@@ -77,6 +86,57 @@ def cmd_setup(args: argparse.Namespace) -> int:
         print(f"\ndownload failed: {exc}", file=sys.stderr)
         return 1
     print(f"\nmodel ready: {dest}\nnow run:  plainshark serve")
+    return 0
+
+
+def cmd_watch(args: argparse.Namespace) -> int:
+    tshark = shutil.which("tshark")
+    if tshark is None:
+        print("tshark not found on PATH (needed for live capture).", file=sys.stderr)
+        return 1
+
+    query = " ".join(args.query)
+    filter_str = _translate(args, query)
+    if filter_str is None:
+        return 1
+    where = args.iface or "default interface"
+    print(f"# watching {where}: {query}  ->  {filter_str}   (Ctrl-C to stop)", file=sys.stderr)
+
+    cmd = [tshark, "-l"]
+    if args.iface:
+        cmd += ["-i", args.iface]
+    cmd += ["-Y", filter_str, "-T", "fields", "-E", "separator=/t"]
+    for column in COLUMNS:
+        cmd += ["-e", column]
+
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+    print(stream_header())
+    matched = 0
+    try:
+        for line in proc.stdout:
+            parts = line.rstrip("\n").split("\t")
+            parts += [""] * (len(COLUMNS) - len(parts))
+            print(stream_row(Packet(*[p.strip() for p in parts[: len(COLUMNS)]])), flush=True)
+            matched += 1
+            if args.count and matched >= args.count:
+                break
+    except KeyboardInterrupt:
+        pass
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+    if matched == 0:
+        err = (proc.stderr.read() if proc.stderr else "").strip()
+        if err and any(w in err.lower() for w in ("permission", "dumpcap", "couldn't", "no such")):
+            print(err, file=sys.stderr)
+            print("live capture needs privileges — on NixOS enable programs.wireshark "
+                  "and add your user to the 'wireshark' group, or run with sudo.", file=sys.stderr)
+            return 1
+    print(f"\n{matched} packet(s)", file=sys.stderr)
     return 0
 
 
@@ -257,6 +317,12 @@ def build_parser() -> argparse.ArgumentParser:
     grep.add_argument("query", nargs="+", help="what you want, in plain English")
     _add_endpoint_args(grep)
 
+    watch = sub.add_parser("watch", help="watch LIVE traffic matching a description")
+    watch.add_argument("query", nargs="+", help="what to watch for, in plain English")
+    watch.add_argument("-i", "--iface", help="network interface (default: tshark's default)")
+    watch.add_argument("-c", "--count", type=int, help="stop after this many matching packets")
+    _add_endpoint_args(watch)
+
     setup = sub.add_parser("setup", help="download the model from HuggingFace")
     setup.add_argument("--repo", required=True, help="HuggingFace repo id, e.g. you/plainshark-ft")
     setup.add_argument("--file", default="plainshark-ft-q4.gguf", help="GGUF filename in the repo")
@@ -310,6 +376,7 @@ def main(argv: List[str] | None = None) -> int:
     dispatch = {
         "ask": cmd_ask,
         "grep": cmd_grep,
+        "watch": cmd_watch,
         "setup": cmd_setup,
         "serve": cmd_serve,
         "validate": cmd_validate,
