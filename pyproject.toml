@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "plainshark"
+version = "0.0.0"
+description = "Open, local, execution-graded benchmark for natural-language -> network filters"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+dependencies = []  # engine core is stdlib-only; grading shells out to tshark
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+plainshark = "plainshark.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

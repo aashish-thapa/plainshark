@@ -1,0 +1,11 @@
+{
+  "id": "l2-http-not-port-80",
+  "prompt": "HTTP traffic that is not on port 80",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/web-session.pcap",
+  "reference_filters": [
+    "http && tcp.port != 80",
+    "http and not tcp.port == 80"
+  ],
+  "stratum": "L2"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "l4-tcp-retransmissions",
+  "prompt": "TCP packets that were retransmitted",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/tcp-retransmits.pcap",
+  "reference_filters": ["tcp.analysis.retransmission"],
+  "stratum": "L4"
+}

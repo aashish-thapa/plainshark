@@ -1,0 +1,8 @@
+{
+  "id": "l1-all-http",
+  "prompt": "show all HTTP traffic",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/web-session.pcap",
+  "reference_filters": ["http"],
+  "stratum": "L1"
+}
