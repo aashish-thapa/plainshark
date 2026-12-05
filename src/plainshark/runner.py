@@ -61,6 +61,7 @@ def run(
     tasks: List[Task],
     provider: Provider,
     content_root: Path,
+    build: Callable[[str], Adapter] = build_adapter,
 ) -> List[TaskResult]:
     results: List[TaskResult] = []
     adapters: Dict[str, Adapter] = {}
@@ -69,7 +70,7 @@ def run(
         candidate = ""
         try:
             if task.tool not in adapters:
-                adapters[task.tool] = build_adapter(task.tool)
+                adapters[task.tool] = build(task.tool)
             adapter = adapters[task.tool]
 
             fixture_path = content_root / task.fixture
