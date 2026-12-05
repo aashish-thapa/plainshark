@@ -1,0 +1,11 @@
+{
+  "id": "cmp-host-port",
+  "prompt": "traffic to or from 93.184.216.34 on port 80",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/web-session.pcap",
+  "reference_filters": [
+    "ip.addr == 93.184.216.34 && tcp.port == 80",
+    "ip.addr == 93.184.216.34 and tcp.port == 80"
+  ],
+  "stratum": "L3"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "cmp-ip-not-tcp-udp",
+  "prompt": "IP traffic that is neither TCP nor UDP",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "ip && !tcp && !udp",
+    "ip and not tcp and not udp"
+  ],
+  "stratum": "L3"
+}

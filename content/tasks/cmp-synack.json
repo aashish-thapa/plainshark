@@ -1,0 +1,11 @@
+{
+  "id": "cmp-synack",
+  "prompt": "TCP SYN-ACK handshake responses",
+  "tool": "wireshark-display-filter",
+  "fixture": "fixtures/mixed-traffic.pcap",
+  "reference_filters": [
+    "tcp.flags.syn == 1 && tcp.flags.ack == 1",
+    "tcp.flags.syn == 1 and tcp.flags.ack == 1"
+  ],
+  "stratum": "L4"
+}

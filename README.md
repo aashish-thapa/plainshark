@@ -83,6 +83,21 @@ plainshark watch "TLS client hello"                  # -> live capture (needs ca
 plainshark ask -q "all DNS traffic" | pbcopy         # -q prints just the filter
 ```
 
+**Refine without restarting.** Each command remembers the last filter, so you can
+narrow, widen, or exclude by describing just the change:
+
+```bash
+plainshark ask "DNS traffic"                 # -> dns
+plainshark ask --not "port 443"              # -> (dns) and not (tcp.port == 443)
+plainshark ask --and "traffic from 10.0.0.5" # -> ((dns) and not (...)) and (ip.src == 10.0.0.5)
+```
+
+The model only ever writes one atomic filter; `--and`/`--or`/`--not` compose the
+boolean, so compound logic is reliable even where the model alone is weak.
+
+- **No separate server step.** `ask`/`grep`/`watch` start a local model on demand
+  if one isn't already running (first call loads it, the rest are instant). Manage
+  it with `plainshark serve --status` / `--stop`, or opt out with `--no-autoserve`.
 - `ask` caches each answer on disk, so asking the same thing twice is instant and
   offline; pass `--no-cache` to force a fresh model call. `plainshark --version`
   prints the installed version.
