@@ -43,6 +43,9 @@ your machine** — no API keys, no cloud.
 # PyPI (any platform)
 pipx install plainshark
 
+# Arch Linux (AUR)
+yay -S python-plainshark        # or: paru -S python-plainshark
+
 # Nix / NixOS — bundles tshark + llama.cpp, wires up live capture
 nix run github:aashish-thapa/plainshark -- ask "DNS traffic"
 nix profile install github:aashish-thapa/plainshark
@@ -55,6 +58,10 @@ plainshark setup --repo iamaashishthapa/plainshark-ft   # downloads the GGUF
 plainshark serve                                        # local model, CPU, offline
 ```
 
+The download is atomic — an interrupted `setup` never leaves a half-written model
+that `serve` would fail on. Pass `--sha256 <hex>` to verify the GGUF before it is
+installed.
+
 ## Usage
 
 ```bash
@@ -64,6 +71,9 @@ plainshark watch "TLS client hello"                  # -> live capture (needs ca
 plainshark ask -q "all DNS traffic" | pbcopy         # -q prints just the filter
 ```
 
+- `ask` caches each answer on disk, so asking the same thing twice is instant and
+  offline; pass `--no-cache` to force a fresh model call. `plainshark --version`
+  prints the installed version.
 - `grep`/`watch` need `tshark`; the Nix install bundles it, or install Wireshark CLI.
 - `watch` needs capture permissions. On NixOS: `programs.wireshark.enable = true;` and add your user to the `wireshark` group.
 - `ask`/`grep`/`watch` speak the OpenAI API (`--base-url`), so you can also point them at Ollama or a cloud model.
