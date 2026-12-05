@@ -14,7 +14,7 @@ from typing import List, Optional
 
 CACHE_DIR = Path.home() / ".cache" / "plainshark"
 
-from . import __version__, cache
+from . import __version__, cache, compose, server, state
 from .display import (
     COLUMNS,
     Packet,
@@ -54,9 +54,58 @@ def _add_endpoint_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--api-key-env", default="PLAINSHARK_KEY",
                         help="env var holding an API key; local endpoints ignore it")
     parser.add_argument("--timeout", type=float, default=60.0, help="per-call timeout (s)")
+    parser.add_argument("--no-autoserve", action="store_true",
+                        help="don't auto-start a local model server if one isn't running")
+
+
+def _add_compose_args(parser: argparse.ArgumentParser) -> None:
+    """Flags that fold this query into the last one as a boolean refinement."""
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--and", dest="compose_op", action="store_const", const="and",
+                       help="narrow: AND this with your last filter")
+    group.add_argument("--or", dest="compose_op", action="store_const", const="or",
+                       help="widen: OR this with your last filter")
+    group.add_argument("--not", dest="compose_op", action="store_const", const="and not",
+                       help="exclude: AND-NOT this with your last filter")
+    parser.set_defaults(compose_op=None)
 
 
 _ASK_CACHE = CACHE_DIR / "ask-cache.json"
+_LAST_FILTER = CACHE_DIR / "last-filter.txt"
+
+
+def _autoserve_enabled(args: argparse.Namespace) -> bool:
+    if getattr(args, "no_autoserve", False) or os.environ.get("PLAINSHARK_NO_AUTOSERVE"):
+        return False
+    return server.is_local(args.base_url)
+
+
+def _resolve_filter(
+    args: argparse.Namespace, query: str, *, use_cache: bool = False
+) -> Optional[str]:
+    """Translate `query` to a filter, optionally composing it onto the last one.
+
+    A `--and/--or/--not` flag folds the new atom into the previously stored filter;
+    otherwise the filter stands alone. Either way the result becomes the new "last
+    filter" so the next refinement has something to build on.
+    """
+    atom = _translate(args, query, use_cache=use_cache)
+    if atom is None:
+        return None
+
+    op = getattr(args, "compose_op", None)
+    if op:
+        last = state.read_last(_LAST_FILTER)
+        if not last:
+            print("nothing to refine yet — run a plain query first.", file=sys.stderr)
+            return None
+        combined = compose.combine(last, atom, op)
+    else:
+        combined = atom
+
+    if combined:
+        state.write_last(_LAST_FILTER, combined)
+    return combined
 
 
 def _translate(
@@ -66,6 +115,12 @@ def _translate(
         hit = cache.load(_ASK_CACHE, query, args.model, args.base_url)
         if hit is not None:
             return hit
+    if _autoserve_enabled(args):
+        reason = server.ensure_running(args.base_url, _default_model(), cache_dir=CACHE_DIR)
+        if reason:
+            print(f"error: {reason}", file=sys.stderr)
+            print("or start one yourself:  plainshark serve", file=sys.stderr)
+            return None
     provider = build_provider("openai", _endpoint_config(args))
     try:
         result = provider.generate(query, TOOL)
@@ -146,7 +201,7 @@ def cmd_watch(args: argparse.Namespace) -> int:
         return 1
 
     query = " ".join(args.query)
-    filter_str = _translate(args, query)
+    filter_str = _resolve_filter(args, query)
     if filter_str is None:
         return 1
     if _invalid_filter(filter_str):  # don't start a doomed capture
@@ -207,6 +262,14 @@ def cmd_watch(args: argparse.Namespace) -> int:
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
+    local_url = f"http://localhost:{args.port}/v1"
+    if args.stop:
+        print(server.stop(CACHE_DIR))
+        return 0
+    if args.status:
+        print(server.status(CACHE_DIR, local_url))
+        return 0
+
     binary = shutil.which("llama-server")
     if binary is None:
         print("llama-server (llama.cpp) not found on PATH.", file=sys.stderr)
@@ -227,7 +290,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 def cmd_ask(args: argparse.Namespace) -> int:
     query = " ".join(args.query)
-    filter_str = _translate(args, query, use_cache=not args.no_cache)
+    filter_str = _resolve_filter(args, query, use_cache=not args.no_cache)
     if filter_str is None:
         return 1
     if args.quiet:
@@ -246,7 +309,7 @@ def cmd_grep(args: argparse.Namespace) -> int:
         return 1
 
     query = " ".join(args.query)
-    filter_str = _translate(args, query)
+    filter_str = _resolve_filter(args, query)
     if filter_str is None:
         return 1
     if _invalid_filter(filter_str):
@@ -384,11 +447,13 @@ def build_parser() -> argparse.ArgumentParser:
                      help="print only the filter (for scripting / $(...))")
     ask.add_argument("--no-cache", action="store_true",
                      help="skip the on-disk cache and always ask the model")
+    _add_compose_args(ask)
     _add_endpoint_args(ask)
 
     grep = sub.add_parser("grep", help="find packets in a pcap by describing them")
     grep.add_argument("pcap", help="path to a .pcap / .pcapng file")
     grep.add_argument("query", nargs="+", help="what you want, in plain English")
+    _add_compose_args(grep)
     _add_endpoint_args(grep)
 
     watch = sub.add_parser("watch", help="watch LIVE traffic matching a description")
@@ -396,6 +461,7 @@ def build_parser() -> argparse.ArgumentParser:
     watch.add_argument("-i", "--iface",
                        help="network interface (default: 'any' on Linux — all interfaces)")
     watch.add_argument("-c", "--count", type=int, help="stop after this many matching packets")
+    _add_compose_args(watch)
     _add_endpoint_args(watch)
 
     setup = sub.add_parser("setup", help="download the model from HuggingFace")
@@ -408,6 +474,10 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--model-path", default=None,
                        help="path to the GGUF model (default: downloaded model, else training/out)")
     serve.add_argument("--port", type=int, default=8081, help="port to serve on")
+    serve.add_argument("--status", action="store_true",
+                       help="show the auto-started server's state and exit")
+    serve.add_argument("--stop", action="store_true",
+                       help="stop the auto-started background server and exit")
 
     sub.add_parser("validate", help="load and validate the task set (shape only)")
     sub.add_parser(

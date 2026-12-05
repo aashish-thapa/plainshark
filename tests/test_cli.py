@@ -31,6 +31,9 @@ class _StubProvider:
 
 def _install_stub(monkeypatch, tmp_path, answer):
     monkeypatch.setattr(cli, "_ASK_CACHE", tmp_path / "ask-cache.json")
+    monkeypatch.setattr(cli, "_LAST_FILTER", tmp_path / "last-filter.txt")
+    # the stub provider needs no real server; never try to auto-start one
+    monkeypatch.setattr(cli.server, "ensure_running", lambda *a, **k: None)
     stub = _StubProvider(answer)
     monkeypatch.setattr(cli, "build_provider", lambda name, config: stub)
     return stub
@@ -56,3 +59,41 @@ def test_ask_does_not_cache_an_abstention(tmp_path, monkeypatch):
     cli.main(["ask", "-q", "mystery"])
     cli.main(["ask", "-q", "mystery"])
     assert stub.calls == 2  # empty result was never cached
+
+
+class _EchoProvider:
+    """Returns the prompt verbatim, so a test can see composition at work."""
+
+    name = "echo"
+
+    def generate(self, prompt: str, tool: str) -> str:
+        return prompt
+
+
+def _install_echo(monkeypatch, tmp_path):
+    monkeypatch.setattr(cli, "_ASK_CACHE", tmp_path / "ask-cache.json")
+    monkeypatch.setattr(cli, "_LAST_FILTER", tmp_path / "last-filter.txt")
+    monkeypatch.setattr(cli.server, "ensure_running", lambda *a, **k: None)
+    monkeypatch.setattr(cli, "build_provider", lambda name, config: _EchoProvider())
+
+
+def test_refine_not_composes_onto_last_filter(tmp_path, monkeypatch, capsys):
+    _install_echo(monkeypatch, tmp_path)
+    assert cli.main(["ask", "-q", "dns"]) == 0
+    assert cli.main(["ask", "-q", "--not", "tcp.port == 443"]) == 0
+    lines = capsys.readouterr().out.strip().splitlines()
+    assert lines[0] == "dns"
+    assert lines[1] == "(dns) and not (tcp.port == 443)"
+
+
+def test_refine_and_builds_on_the_running_filter(tmp_path, monkeypatch, capsys):
+    _install_echo(monkeypatch, tmp_path)
+    cli.main(["ask", "-q", "tcp"])
+    cli.main(["ask", "-q", "--and", "ip.addr == 10.0.0.5"])
+    last = (tmp_path / "last-filter.txt").read_text(encoding="utf-8")
+    assert last == "(tcp) and (ip.addr == 10.0.0.5)"
+
+
+def test_refine_without_prior_filter_fails(tmp_path, monkeypatch):
+    _install_echo(monkeypatch, tmp_path)
+    assert cli.main(["ask", "-q", "--and", "tcp"]) == 1  # nothing to refine yet
