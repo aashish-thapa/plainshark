@@ -108,20 +108,23 @@ boolean, so compound logic is reliable even where the model alone is weak.
 ## How good is it?
 
 plainshark grades by **running** the generated filter against real captures and
-checking it selected exactly the right packets — no LLM-as-judge. On a 42-task
-benchmark (26 synthetic · 12 independent on real pcaps · 4 held-out):
+checking it selected exactly the right packets — no LLM-as-judge. On a 46-task
+benchmark (31 synthetic · 11 independent on real pcaps · 4 held-out SCTP), scored
+with greedy decoding on CPU so the numbers are reproducible:
 
-| model | common fields | unseen fields (real pcaps) | held-out protocol |
-|---|:---:|:---:|:---:|
-| naive keyword baseline | 31% | 0% | — |
-| Qwen2.5-Coder-1.5B (untuned) | 50% | 17% | — |
-| **plainshark-ft (offline Q4)** | **92%** | **~92–100%** | **0/4** |
+| model | common fields | unseen fields (real pcaps) | held-out SCTP | overall |
+|---|:---:|:---:|:---:|:---:|
+| naive keyword baseline | 29% | 0% | 0/4 | 20% |
+| Qwen2.5-Coder-1.5B (untuned, Q4) | 42% | 9% | 0/4 | 30% |
+| **plainshark-ft (offline Q4)** | **90%** | **73%** | **0/4** | **78%** |
 
-> **Honest limitations.** Strong on common filters; weaker on compound boolean
-> logic (`X and not Y`) and on protocols it was trained on *nothing* for (the
+> **Honest limitations.** Strong on common and unseen single-field filters; weaker
+> on compound boolean logic (asked for a SYN-ACK it may append a contradictory
+> `&& tcp.flags.syn == 0`) and on protocols it trained on *nothing* for (the
 > held-out SCTP frontier is `0/4`). It generalizes *patterns*, not *magic numbers*
 > — which is exactly why the project is **benchmark + a continuously-growing
-> dataset**. Full method and the generalization story: [`training/README.md`](training/README.md).
+> dataset**, and why the four compound tasks are in the set as the next training
+> target. Full method and the generalization story: [`training/README.md`](training/README.md).
 
 ## How fast is it?
 

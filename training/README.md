@@ -61,6 +61,12 @@ all linear layers, LR 2e-4 cosine, 3 epochs, bf16. ~18 s on the GPU for the seed
 
 ## Results
 
+> These rows are the **42-task eval at training time**, measured per dataset
+> version to show how coverage drives accuracy. The live benchmark has since grown
+> to **46 tasks** (the added cases are compound/boolean, the next training target),
+> so the shipped model's current headline numbers differ — run `plainshark score`,
+> or see the table in the top-level [README](../README.md#how-good-is-it).
+
 Benchmark = 42 tasks: 26 synthetic (fields overlap training) + 12 independent on
 real pcaps + 4 **held-out** (SCTP, trained on nothing).
 
