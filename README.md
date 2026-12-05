@@ -14,7 +14,9 @@
 
 <div align="center">
 
-![plainshark turning plain-English requests into Wireshark display filters](docs/demo.gif)
+![plainshark watch: describe traffic in plain English and watch live matches stream off the wire](docs/demo-watch.gif)
+
+*`watch` — say what you want, see it live off the wire. No filter to copy-paste into a GUI.*
 
 </div>
 
@@ -80,6 +82,14 @@ plainshark grep ~/dump.pcap "traffic to 8.8.8.8"     # -> matching packets, as a
 plainshark watch "TLS client hello"                  # -> live capture (needs capture perms)
 plainshark ask -q "all DNS traffic" | pbcopy         # -q prints just the filter
 ```
+
+`ask` gives you the filter; `grep` runs it over a capture and shows the packets:
+
+<div align="center">
+
+![plainshark ask and grep: plain English to a display filter, then matching packets from a pcap](docs/demo.gif)
+
+</div>
 
 - `ask` caches each answer on disk, so asking the same thing twice is instant and
   offline; pass `--no-cache` to force a fresh model call. `plainshark --version`
