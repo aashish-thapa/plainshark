@@ -2,16 +2,19 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 from typing import List, Optional
 
 CACHE_DIR = Path.home() / ".cache" / "plainshark"
 
+from . import __version__, cache
 from .display import (
     COLUMNS,
     Packet,
@@ -53,14 +56,26 @@ def _add_endpoint_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--timeout", type=float, default=60.0, help="per-call timeout (s)")
 
 
-def _translate(args: argparse.Namespace, query: str) -> Optional[str]:
+_ASK_CACHE = CACHE_DIR / "ask-cache.json"
+
+
+def _translate(
+    args: argparse.Namespace, query: str, *, use_cache: bool = False
+) -> Optional[str]:
+    if use_cache:
+        hit = cache.load(_ASK_CACHE, query, args.model, args.base_url)
+        if hit is not None:
+            return hit
     provider = build_provider("openai", _endpoint_config(args))
     try:
-        return provider.generate(query, TOOL)
+        result = provider.generate(query, TOOL)
     except ProviderCallError as exc:
         print(f"error: could not reach the model ({exc}).", file=sys.stderr)
         print("is the server running?  ->  plainshark serve", file=sys.stderr)
         return None
+    if use_cache and result:  # never cache an abstention
+        cache.store(_ASK_CACHE, query, args.model, args.base_url, result)
+    return result
 
 
 def _invalid_filter(filter_str: str) -> bool:
@@ -81,6 +96,14 @@ def _default_model() -> str:
     return "training/out/plainshark-ft-q4.gguf"
 
 
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def cmd_setup(args: argparse.Namespace) -> int:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     dest = CACHE_DIR / "model.gguf"
@@ -92,11 +115,26 @@ def cmd_setup(args: argparse.Namespace) -> int:
             pct = min(100, block * block_size * 100 // total)
             print(f"\r  {pct:3d}%", end="", file=sys.stderr)
 
+    # Download to a sibling temp file and promote it only once the transfer (and
+    # any checksum) succeeds: an interrupted download must never leave a partial
+    # model where `serve` would try to load it.
+    fd, tmp_name = tempfile.mkstemp(dir=CACHE_DIR, suffix=".part")
+    os.close(fd)
+    tmp_path = Path(tmp_name)
     try:
-        urllib.request.urlretrieve(url, dest, reporthook=progress)
+        urllib.request.urlretrieve(url, tmp_path, reporthook=progress)
+        if args.sha256:
+            actual = _sha256(tmp_path)
+            if actual.lower() != args.sha256.lower():
+                print(f"\nchecksum mismatch: expected {args.sha256}, got {actual}",
+                      file=sys.stderr)
+                return 1
+        os.replace(tmp_path, dest)
     except Exception as exc:
         print(f"\ndownload failed: {exc}", file=sys.stderr)
         return 1
+    finally:
+        tmp_path.unlink(missing_ok=True)  # no-op once promoted by os.replace
     print(f"\nmodel ready: {dest}\nnow run:  plainshark serve")
     return 0
 
@@ -128,7 +166,11 @@ def cmd_watch(args: argparse.Namespace) -> int:
     for column in COLUMNS:
         cmd += ["-e", column]
 
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+    # Send tshark's stderr to a temp file rather than a pipe we never drain during
+    # the loop: on a chatty capture a full pipe buffer would block tshark and stall
+    # the stream. We read the file once, after the capture ends.
+    stderr_buf = tempfile.TemporaryFile(mode="w+")
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=stderr_buf, text=True, bufsize=1)
     print(stream_header())
     print("listening… (no matches yet; Ctrl-C to stop)", file=sys.stderr)
     matched = 0
@@ -149,13 +191,17 @@ def cmd_watch(args: argparse.Namespace) -> int:
         except subprocess.TimeoutExpired:
             proc.kill()
 
-    if matched == 0:
-        err = (proc.stderr.read() if proc.stderr else "").strip()
-        if err and any(w in err.lower() for w in ("permission", "dumpcap", "couldn't", "no such")):
-            print(err, file=sys.stderr)
-            print("live capture needs privileges — on NixOS enable programs.wireshark "
-                  "and add your user to the 'wireshark' group, or run with sudo.", file=sys.stderr)
-            return 1
+    try:
+        if matched == 0:
+            stderr_buf.seek(0)
+            err = stderr_buf.read().strip()
+            if err and any(w in err.lower() for w in ("permission", "dumpcap", "couldn't", "no such")):
+                print(err, file=sys.stderr)
+                print("live capture needs privileges — on NixOS enable programs.wireshark "
+                      "and add your user to the 'wireshark' group, or run with sudo.", file=sys.stderr)
+                return 1
+    finally:
+        stderr_buf.close()
     print(f"\n{matched} packet(s)", file=sys.stderr)
     return 0
 
@@ -181,7 +227,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 def cmd_ask(args: argparse.Namespace) -> int:
     query = " ".join(args.query)
-    filter_str = _translate(args, query)
+    filter_str = _translate(args, query, use_cache=not args.no_cache)
     if filter_str is None:
         return 1
     if args.quiet:
@@ -323,6 +369,9 @@ def build_parser() -> argparse.ArgumentParser:
         description="Execution-graded benchmark for natural-language network filters.",
     )
     parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {__version__}"
+    )
+    parser.add_argument(
         "--content",
         default="content",
         help="path to the content directory (tasks + fixtures); default: ./content",
@@ -333,6 +382,8 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument("query", nargs="+", help="what you want, in plain English")
     ask.add_argument("-q", "--quiet", action="store_true",
                      help="print only the filter (for scripting / $(...))")
+    ask.add_argument("--no-cache", action="store_true",
+                     help="skip the on-disk cache and always ask the model")
     _add_endpoint_args(ask)
 
     grep = sub.add_parser("grep", help="find packets in a pcap by describing them")
@@ -350,6 +401,8 @@ def build_parser() -> argparse.ArgumentParser:
     setup = sub.add_parser("setup", help="download the model from HuggingFace")
     setup.add_argument("--repo", required=True, help="HuggingFace repo id, e.g. you/plainshark-ft")
     setup.add_argument("--file", default="plainshark-ft-q4.gguf", help="GGUF filename in the repo")
+    setup.add_argument("--sha256", default=None,
+                       help="expected SHA-256 of the GGUF; verified before install")
 
     serve = sub.add_parser("serve", help="serve the local model (needs llama.cpp)")
     serve.add_argument("--model-path", default=None,
@@ -408,7 +461,6 @@ def main(argv: List[str] | None = None) -> int:
         "score": cmd_score,
     }
     return dispatch[args.command](args)
-    return 2
 
 
 if __name__ == "__main__":
