@@ -12,23 +12,33 @@
 
 </div>
 
-```console
-$ plainshark ask "TCP packets that were retransmitted"
-tcp.analysis.retransmission
+<div align="center">
 
-$ plainshark grep capture.pcap "the SMTP traffic"
-#   Time    Source                  Destination             Proto  Info
-4   0.437   2607:f8b0:400c:c03::1a  2001:470:e5bf:dead:49…  SMTP   S: 220 mx.google.com ESMTP …
-3 packet(s)
+![plainshark turning plain-English requests into Wireshark display filters](docs/demo.gif)
 
-$ plainshark watch "DNS queries"            # live, off the wire
-```
+</div>
 
 You describe what you want; plainshark finds the packets. No memorizing Wireshark's
 thousands of field names. The model is **~940 MB, runs on CPU, and nothing leaves
 your machine** — no API keys, no cloud.
 
 ---
+
+## The problem
+
+Wireshark's display-filter language is enormous. On a current build, `tshark -G
+fields` lists **over 270,000 fields across more than 3,200 protocols** — and the
+spelling is per-protocol, so knowing the protocol doesn't tell you the field. A
+TCP reset is `tcp.flags.reset`, a retransmission is `tcp.analysis.retransmission`,
+a DNS query name is `dns.qry.name`, a TLS handshake type is `tls.handshake.type`.
+There is no pattern to fall back on.
+
+So the real workflow is: stop mid-capture, search the reference, guess a field,
+watch it match zero packets, guess again. That knowledge is lookup-shaped, not
+memory-shaped — exactly the kind of thing a small model can hold for you.
+
+plainshark does the lookup. You describe the packets in plain English; it writes
+the filter. Offline, on your own machine.
 
 ## Features
 
