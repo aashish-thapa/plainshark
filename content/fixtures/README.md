@@ -31,11 +31,14 @@ Good starting points — check the per-file terms before redistributing:
 **Real** (`real/`) — the independent test set, from
 [corelight/community-id-spec](https://github.com/corelight/community-id-spec)
 (`pcaps/`), BSD-3-Clause:
-`tcp.pcap` (HTTP), `udp.pcap` (DNS), `ipv6.pcap` (SMTP over IPv6),
+`tcp.pcap` (TCP/HTTP, captured with a 96-byte snaplen — headers only, no
+payload), `udp.pcap` (DNS), `ipv6.pcap` (SMTP over IPv6),
 `icmp6.pcap` (ICMPv6), `sctp.pcap`, `rsvp.pcap`.
 
-- `ind-*` tasks grade against the first four using fields the training set didn't
-  originally cover — a generalization test.
+- `ind-*` tasks grade against these real captures using fields the training set
+  didn't originally cover — a generalization test. One exception: `ind-http-uri`
+  needs an HTTP request URI, which `tcp.pcap`'s snaplen truncation strips out, so
+  it grades against the synthetic `web-session.pcap` instead.
 - `held-*` tasks grade against `sctp.pcap`. **SCTP and RSVP are excluded from all
   training** (`build_real_dataset.py`), so these measure true generalization to a
   protocol the model has seen nothing of — a permanent frontier.
