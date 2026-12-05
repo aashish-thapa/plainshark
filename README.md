@@ -123,6 +123,22 @@ benchmark (26 synthetic · 12 independent on real pcaps · 4 held-out):
 > — which is exactly why the project is **benchmark + a continuously-growing
 > dataset**. Full method and the generalization story: [`training/README.md`](training/README.md).
 
+## How fast is it?
+
+It runs on your CPU — no GPU. Once the model is loaded, a short query comes back
+in well under a second:
+
+| | |
+|---|---|
+| typical query, model resident | **~0.5 s** (0.4–0.9 s) |
+| repeat of a cached query | **instant** — no model call |
+| first query after a cold start | a few seconds, paid **once** — the server stays resident |
+
+Measured CPU-only (`llama-server -ngl 0`) on the 1.5B Q4 model (~940 MB), a
+24-core laptop-class CPU. The fine-tune is deliberately small: small enough to
+page in fast and answer in real time on a laptop, not a workstation. This is why
+`serve` keeps the model resident and `ask` caches — you pay the load once.
+
 ## Why it's built this way
 
 Most "AI for networking" tools grade themselves on vibes. plainshark is a
